@@ -1,16 +1,16 @@
-"""컵 영역 점구름 (ROS 없이 테스트 가능한 순수 함수).
+"""컵 마스크 점구름과 자세 판정 (ROS 없이 테스트 가능한 순수 함수).
 
-깊이 영상(mm)의 픽셀을 3D 로 역투영해 base 좌표 점으로 만든다. 단위 mm.
+깊이 영상(mm)에서 seg 마스크 픽셀을 3D 로 역투영해 base 좌표 점으로 만든다. 단위 mm.
+카메라는 cup_look 에서 위에서 내려다본다.
 """
 
+import cv2
 import numpy as np
 
-
-def _clip_box(box, shape):
-
-    h, w = shape
-    x1, y1, x2, y2 = (int(round(v)) for v in box)
-    return max(x1, 0), max(y1, 0), min(x2, w), min(y2, h)
+LYING_TAPER_MM = 8.0
+HOLLOW_MM = 15.0
+INNER_RATIO = 0.4
+MIN_INNER_VALID = 0.3
 
 
 def _to_base(u, v, z, K, T_base_cam):
@@ -21,32 +21,31 @@ def _to_base(u, v, z, K, T_base_cam):
     return (cam @ np.asarray(T_base_cam, dtype=float).T)[:, :3]
 
 
-def box_points(depth_mm, box, K, T_base_cam, step=2):
-    """상자 안 유효 깊이 픽셀(step 간격)의 base 점 (N, 3)."""
+def _pixels_to_base(depth_mm, select, K, T_base_cam):
+    """select(bool 영상) 중 깊이가 있는 픽셀의 base 점."""
 
-    x1, y1, x2, y2 = _clip_box(box, depth_mm.shape)
-    v, u = np.mgrid[y1:y2:step, x1:x2:step]
-    z = depth_mm[v, u].astype(float)
-    valid = z > 0
-
-    return _to_base(u[valid].astype(float), v[valid].astype(float), z[valid], K, T_base_cam)
+    v, u = np.nonzero(select & (depth_mm > 0))
+    return _to_base(u.astype(float), v.astype(float), depth_mm[v, u].astype(float), K, T_base_cam)
 
 
-def table_height(depth_mm, box, K, T_base_cam, ring_px=15):
-    """상자를 ring_px 만큼 넓힌 테두리(상자 안쪽 제외)의 base z 중앙값. 유효 픽셀 20개 미만이면 None."""
+def mask_points(depth_mm, mask, K, T_base_cam, step=2):
+    """마스크 안 유효 깊이 픽셀(step 간격)의 base 점 (N, 3)."""
 
-    x1, y1, x2, y2 = _clip_box(box, depth_mm.shape)
-    ox1, oy1, ox2, oy2 = _clip_box((x1 - ring_px, y1 - ring_px, x2 + ring_px, y2 + ring_px), depth_mm.shape)
+    grid = np.zeros_like(mask, dtype=bool)
+    grid[::step, ::step] = True
+    return _pixels_to_base(depth_mm, mask & grid, K, T_base_cam)
 
-    v, u = np.mgrid[oy1:oy2, ox1:ox2]
-    in_box = (u >= x1) & (u < x2) & (v >= y1) & (v < y2)
-    z = depth_mm[v, u].astype(float)
-    ring = ~in_box & (z > 0)
 
-    if ring.sum() < 20:
+def table_height(depth_mm, mask, K, T_base_cam, ring_px=15):
+    """마스크를 ring_px 만큼 넓힌 테두리(마스크 제외)의 base z 중앙값. 유효 픽셀 20개 미만이면 None."""
+
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * ring_px + 1, 2 * ring_px + 1))
+    ring = cv2.dilate(mask.astype(np.uint8), kernel).astype(bool) & ~mask
+    points = _pixels_to_base(depth_mm, ring, K, T_base_cam)
+
+    if len(points) < 20:
         return None
 
-    points = _to_base(u[ring].astype(float), v[ring].astype(float), z[ring], K, T_base_cam)
     return float(np.median(points[:, 2]))
 
 
@@ -60,3 +59,59 @@ def principal_axis_xy(points):
 
     xy = points[:, :2] - points[:, :2].mean(axis=0)
     return np.linalg.svd(xy, full_matrices=False)[2][0]
+
+
+def end_widths(cup, axis, end=0.3):
+    """주축 + 방향 끝 30%, - 방향 끝 30% 구간의 부축 방향 폭 (5~95 퍼센타일 범위, mm)."""
+
+    xy = cup[:, :2] - cup[:, :2].mean(axis=0)
+    along = xy @ axis
+    across = xy @ np.array([-axis[1], axis[0]])
+    lo, hi = np.percentile(along, [2, 98])
+    span = hi - lo
+
+    def width(select):
+        values = across[select]
+        return float(np.subtract(*np.percentile(values, [95, 5]))) if len(values) else 0.0
+
+    return width(along > hi - end * span), width(along < lo + end * span)
+
+
+def inner_profile(depth_mm, mask, K, T_base_cam, inner=INNER_RATIO):
+    """마스크 중심부(등가 반지름의 inner 배 이내) 픽셀의 (유효 깊이 비율, base z 중앙값 또는 None)."""
+
+    v, u = np.nonzero(mask)
+    cu, cv = u.mean(), v.mean()
+    radius = np.sqrt(len(u) / np.pi) * inner
+
+    rows, cols = np.indices(mask.shape)
+    center = mask & ((cols - cu) ** 2 + (rows - cv) ** 2 <= radius ** 2)
+    total = int(center.sum())
+    points = _pixels_to_base(depth_mm, center, K, T_base_cam)
+
+    ratio = len(points) / total if total else 0.0
+    return ratio, (float(np.median(points[:, 2])) if len(points) else None)
+
+
+def classify_state(cup, top_z, inner, taper_mm=LYING_TAPER_MM, hollow_mm=HOLLOW_MM):
+    """컵 점구름 → (state, 누운 컵이면 입구 쪽을 향한 x,y 축 아니면 None, 판정 값 dict).
+
+    누움: 위에서 본 모양이 사다리꼴(종이컵은 입구가 바닥보다 넓다). 선 컵은 원이라 양 끝 폭이 같다.
+    바로 섬 / 뒤집힘: 가운데가 패였거나(입구 안쪽) 깊이가 안 잡히면 바로 섬, 평평하면(막힌 바닥) 뒤집힘.
+    """
+
+    axis = principal_axis_xy(cup)
+    w_plus, w_minus = end_widths(cup, axis)
+    features = {"taper": abs(w_plus - w_minus)}
+
+    if features["taper"] >= taper_mm:
+        return "lying", (axis if w_plus > w_minus else -axis), features
+
+    valid, inner_z = inner
+    features["valid"] = valid
+    features["hollow"] = None if inner_z is None else top_z - inner_z
+
+    if valid < MIN_INNER_VALID or features["hollow"] > hollow_mm:
+        return "upright", None, features
+
+    return "inverted", None, features

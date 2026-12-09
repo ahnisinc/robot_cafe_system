@@ -9,7 +9,7 @@ import numpy as np
 import yaml
 
 from .geometry import deproject, pick_target, top_depth, transform_point
-from .point_cloud import box_points, cup_points, principal_axis_xy, table_height
+from .point_cloud import cup_points, mask_points, principal_axis_xy, table_height
 
 
 def not_found(message):
@@ -44,8 +44,11 @@ def build_response(candidate, depth_mm, K, T_base_cam):
     if state == "lying" and (0.0, 0.0) in (tuple(candidate["rim_px"]), tuple(candidate["bottom_px"])):
         return not_found("누운 컵의 키포인트를 확신할 수 없습니다"), NO_CLOUD
 
-    points = box_points(depth_mm, box, K, T_base_cam)
-    table_z = table_height(depth_mm, box, K, T_base_cam)
+    mask = np.zeros(depth_mm.shape, bool)
+    x1, y1, x2, y2 = (int(round(v)) for v in box)
+    mask[max(y1, 0):y2, max(x1, 0):x2] = True
+    points = mask_points(depth_mm, mask, K, T_base_cam)
+    table_z = table_height(depth_mm, mask, K, T_base_cam)
     if table_z is None and len(points):
         table_z = float(np.percentile(points[:, 2], 5))
 

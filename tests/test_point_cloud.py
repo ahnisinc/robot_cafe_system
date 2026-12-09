@@ -1,7 +1,16 @@
+import cv2
 import numpy as np
 import pytest
 
-from cafe_vision.point_cloud import box_points, cup_points, principal_axis_xy, table_height
+from cafe_vision.point_cloud import (
+    classify_state,
+    cup_points,
+    end_widths,
+    inner_profile,
+    mask_points,
+    principal_axis_xy,
+    table_height,
+)
 
 K = (600.0, 600.0, 320.0, 240.0)
 LOOK_DOWN = np.array([[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 1000.0], [0, 0, 0, 1]])
@@ -11,40 +20,63 @@ def table():
     return np.full((480, 640), 1000, np.uint16)
 
 
-def test_box_points_in_base_frame():
-    pts = box_points(table(), (310, 230, 331, 251), K, LOOK_DOWN, step=1)
-    assert np.allclose(pts[:, 2], 0)
+def circle_mask(center, radius):
+    m = np.zeros((480, 640), np.uint8)
+    cv2.circle(m, center, radius, 1, -1)
+    return m.astype(bool)
+
+
+def trapezoid(x0, x1, half0, half1, cy=240):
+    """영상 가로 방향 사다리꼴: x0 쪽 반높이 half0, x1 쪽 반높이 half1 (픽셀)."""
+    return np.array([[x0, cy - half0], [x1, cy - half1], [x1, cy + half1], [x0, cy + half0]], np.int32)
+
+
+def poly_mask(poly):
+    m = np.zeros((480, 640), np.uint8)
+    cv2.fillPoly(m, [poly], 1)
+    return m.astype(bool)
+
+
+def state_of(d, mask):
+    pts = mask_points(d, mask, K, LOOK_DOWN, step=1)
+    cup = cup_points(pts, table_height(d, mask, K, LOOK_DOWN))
+    top = np.percentile(cup[:, 2], 95)
+    return classify_state(cup, top, inner_profile(d, mask, K, LOOK_DOWN))
+
+
+def test_mask_points_and_table_from_mask_ring():
+    d = table()
+    cv2.circle(d, (320, 240), 40, 880, -1)
+    m = circle_mask((320, 240), 40)
+    pts = mask_points(d, m, K, LOOK_DOWN, step=1)
+    assert np.allclose(pts[:, 2], 120, atol=0.5)
     assert np.allclose(pts.mean(axis=0)[:2], 0, atol=1)
+    assert table_height(d, m, K, LOOK_DOWN) == pytest.approx(0, abs=1)
 
 
-def test_box_points_skips_zero_depth():
+def test_mask_points_skips_zero_depth():
     d = table()
-    d[230:251, 310:331] = 0
+    m = circle_mask((320, 240), 10)
+    d[m] = 0
     d[240, 320] = 1000
-    assert len(box_points(d, (310, 230, 331, 251), K, LOOK_DOWN, step=1)) == 1
-
-
-def test_table_height_from_ring_when_cup_fills_box():
-    d = table()
-    d[200:280, 280:360] = 880
-    assert table_height(d, (280, 200, 360, 280), K, LOOK_DOWN) == pytest.approx(0, abs=1)
+    assert len(mask_points(d, m, K, LOOK_DOWN, step=1)) == 1
 
 
 def test_table_height_ignores_minor_obstacle_in_ring():
     d = table()
-    d[200:280, 280:360] = 880
-    d[185:200, 280:330] = 900
-    assert table_height(d, (280, 200, 360, 280), K, LOOK_DOWN) == pytest.approx(0, abs=1)
+    cv2.circle(d, (320, 240), 40, 880, -1)
+    d[190:205, 300:340] = 900
+    assert table_height(d, circle_mask((320, 240), 40), K, LOOK_DOWN) == pytest.approx(0, abs=1)
 
 
-def test_table_height_box_at_image_edge():
+def test_table_height_mask_at_image_edge():
     d = table()
-    d[200:280, 0:60] = 880
-    assert table_height(d, (0, 200, 60, 280), K, LOOK_DOWN) == pytest.approx(0, abs=1)
+    cv2.circle(d, (20, 240), 40, 880, -1)
+    assert table_height(d, circle_mask((20, 240), 40), K, LOOK_DOWN) == pytest.approx(0, abs=1)
 
 
 def test_table_height_none_without_ring():
-    assert table_height(table(), (0, 0, 640, 480), K, LOOK_DOWN) is None
+    assert table_height(table(), np.ones((480, 640), bool), K, LOOK_DOWN) is None
 
 
 def test_cup_points_drops_table():
@@ -59,3 +91,60 @@ def test_principal_axis_of_rotated_rectangle():
     pts[:, :2] += np.random.default_rng(0).normal(0, 3, (200, 2))
     axis = principal_axis_xy(pts)
     assert abs(np.dot(axis, [np.cos(t), np.sin(t)])) == pytest.approx(1, abs=0.01)
+
+
+def test_end_widths_of_trapezoid():
+    d = table()
+    poly = trapezoid(292, 349, 17, 26)
+    cv2.fillPoly(d, [poly], 940)
+    m = poly_mask(poly)
+    cup = cup_points(mask_points(d, m, K, LOOK_DOWN, step=1), 0.0)
+    w_plus, w_minus = end_widths(cup, np.array([1.0, 0.0]))
+    assert w_plus - w_minus > 10
+
+
+def test_lying_trapezoid_is_lying_with_rim_at_wide_end():
+    d = table()
+    poly = trapezoid(292, 349, 17, 26)
+    cv2.fillPoly(d, [poly], 940)
+    state, axis, features = state_of(d, poly_mask(poly))
+    assert state == "lying"
+    assert np.dot(axis, [1, 0]) > 0.9
+    assert features["taper"] > 8
+
+
+def test_lying_trapezoid_reversed_points_other_way():
+    d = table()
+    poly = trapezoid(292, 349, 26, 17)
+    cv2.fillPoly(d, [poly], 940)
+    state, axis, _ = state_of(d, poly_mask(poly))
+    assert state == "lying" and np.dot(axis, [1, 0]) < -0.9
+
+
+def test_round_standing_cup_is_not_lying():
+    d = table()
+    cv2.circle(d, (320, 240), 40, 880, -1)
+    state, axis, features = state_of(d, circle_mask((320, 240), 40))
+    assert state != "lying" and axis is None
+    assert abs(features["taper"]) < 8
+
+
+def test_standing_inverted_flat_top():
+    d = table()
+    cv2.circle(d, (320, 240), 40, 880, -1)
+    assert state_of(d, circle_mask((320, 240), 40))[0] == "inverted"
+
+
+def test_standing_upright_hollow():
+    d = table()
+    cv2.circle(d, (320, 240), 40, 900, -1)
+    cv2.circle(d, (320, 240), 30, 990, -1)
+    state, _, features = state_of(d, circle_mask((320, 240), 40))
+    assert state == "upright" and features["hollow"] > 15
+
+
+def test_standing_upright_when_inside_has_no_depth():
+    d = table()
+    cv2.circle(d, (320, 240), 40, 900, -1)
+    cv2.circle(d, (320, 240), 30, 0, -1)
+    assert state_of(d, circle_mask((320, 240), 40))[0] == "upright"

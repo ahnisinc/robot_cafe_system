@@ -125,7 +125,8 @@ class VisionNode(Node):
         T_base_cam = tf_to_matrix([t.x, t.y, t.z], [q.x, q.y, q.z, q.w]) @ self.X
 
         candidate = choose_best(self.detector.detect(self.color), self.p["confidence_threshold"])
-        return build_response(candidate, self.depth, self.K, T_base_cam)
+        result, _ = build_response(candidate, self.depth, self.K, T_base_cam)
+        return result
 
 
 def main(args=None):

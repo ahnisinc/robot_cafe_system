@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<!--
+  로봇 카페 로봇 모델: M0609 팔 + RG2 그리퍼 + 카메라 브라켓 + RealSense D435i.
+  가상(에뮬레이터)과 실제가 같은 모델을 쓴다.
+
+  참고: ~/m0609_rg2_integration (m0609_rg2_bringup) 의 m0609_with_rg2_camera.urdf.xacro,
+        realsense_bracket.urdf.xacro. 브라켓·카메라 장착 원점은 그대로, 카메라만 D435 → D435i.
+
+  인자는 include 한 dsr_description2/xacro/m0609.urdf.xacro 가 선언한 것을 그대로 쓴다
+  (host, port, rt_host, mode, model, update_rate).
+-->
+<robot xmlns:xacro="http://ros.org/wiki/xacro" name="cafe_robot">
+
+  <!-- 팔: visual + world 링크 + ros2_control -->
+  <xacro:include filename="$(find dsr_description2)/xacro/m0609.urdf.xacro"/>
+  <xacro:include filename="$(find m0609_rg2_bringup)/urdf/onrobot_rg2_model_macro.xacro"/>
+  <xacro:include filename="$(find realsense2_description)/urdf/_d435i.urdf.xacro"/>
+
+  <!-- 공구 장착 프레임 (dsr_description2 정적 urdf 의 joint_6-tool0 과 같은 원점) -->
+  <link name="tool0"/>
+  <joint name="joint_6-tool0" type="fixed">
+    <origin rpy="3.1415926535 -1.570796327 0" xyz="0 0 0"/>
+    <parent link="link_6"/>
+    <child link="tool0"/>
+  </joint>
+
+  <!-- RG2 그리퍼 (브라켓이 있어 오프셋 적용) -->
+  <xacro:onrobot_rg2 prefix="rg2_" effector_base="tool0" has_bracket="true"/>
+
+  <!-- 카메라 브라켓 (PLA, 약 71 g). 메시 단위 mm → m -->
+  <material name="bracket_grey">
+    <color rgba="0.5 0.5 0.5 1.0"/>
+  </material>
+
+  <link name="bracket_link">
+    <visual>
+      <geometry>
+        <mesh filename="package://m0609_rg2_bringup/meshes/mount_bracket.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="bracket_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.060499" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.094985 0.011450 0.120998"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0.008391 -0.000676 0.021166" rpy="0 0 0"/>
+      <mass value="0.07145"/>
+      <inertia ixx="0.00008795" ixy="0.0" ixz="0.0" iyy="0.00014089" iyz="0.0" izz="0.00005450"/>
+    </inertial>
+  </link>
+
+  <joint name="tool0_to_bracket" type="fixed">
+    <origin xyz="-0.002 0.0 -0.01" rpy="0 -1.5708 1.5708"/>
+    <parent link="tool0"/>
+    <child link="bracket_link"/>
+  </joint>
+
+  <!-- RealSense D435i (공칭 외부 파라미터, 실제 값은 핸드-아이 캘리브레이션으로) -->
+  <xacro:sensor_d435i parent="bracket_link" name="camera" use_nominal_extrinsics="true">
+    <origin xyz="0.0 -0.015 0.05" rpy="3.1416 3.1416 1.5708"/>
+  </xacro:sensor_d435i>
+
+</robot>

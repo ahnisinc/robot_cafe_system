@@ -11,6 +11,7 @@ required = [
     "cobot1_ws/src/io_controller",
     "cobot1_ws/src/robot_control_panel",
     "cobot1_ws/src/cafe_vision",
+    "cobot1_ws/src/cafe_bringup",
     "config/robot/virtual",
     "config/robot/real",
 ]

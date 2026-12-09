@@ -1,16 +1,15 @@
-# 가상 모드 예시 값 (mock 비전에선 안 쓰이고, REAL_CAMERA=1 일 때만 쓰임). 실제 값은 calibrate_node가 real/ 에 저장.
 parent: link_6
 child: camera_color_optical_frame
 translation_mm:
-- 0.0
-- 60.0
-- 40.0
+- 22.5
+- 62.5
+- 23.6
 quaternion_xyzw:
 - 0.0
 - 0.0
-- 0.0
 - 1.0
+- 0.0
 samples: 0
 spread_mm: 0.0
 spread_deg: 0.0
-date: '2026-11-20'
+date: '2026-12-09'

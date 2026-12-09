@@ -1,6 +1,6 @@
 """탐지 후보 → DetectCup 응답 변환 (ROS 없이 테스트 가능).
 
-후보(candidate) dict: state, conf, box(x1, y1, x2, y2), rim_px(u, v), bottom_px(u, v)
+후보(candidate) dict: color, conf, mask(영상 크기 bool)
 응답 dict 키는 DetectCup.srv 응답 필드와 같다.
 """
 
@@ -8,8 +8,8 @@ import cv2
 import numpy as np
 import yaml
 
-from .geometry import deproject, pick_target, top_depth, transform_point
-from .point_cloud import cup_points, mask_points, principal_axis_xy, table_height
+from .geometry import choose_best, pick_target
+from .point_cloud import classify_state, cup_points, inner_profile, mask_points, table_height
 
 
 def not_found(message):
@@ -30,60 +30,57 @@ MIN_CUP_POINTS = 50
 NO_CLOUD = np.empty((0, 3))
 
 
-def build_response(candidate, depth_mm, K, T_base_cam):
-    """후보 하나를 base 기준 집는 점으로 바꾼다. K = (fx, fy, cx, cy).
+def pick_candidate(candidates, color, threshold):
+    """요청 색(빈 값 = 아무 색)이고 신뢰도가 threshold 이상인 후보 중 가장 높은 것. 없으면 None."""
 
-    컵 영역 점구름으로 집는 점(중심, 맨 위 높이)과 누운 컵 축을 구한다. (응답 dict, 컵 점 (N, 3) mm) 를 돌려준다.
+    return choose_best([c for c in candidates if not color or c["color"] == color], threshold)
+
+
+def build_response(candidate, depth_mm, K, T_base_cam):
+    """seg 후보 하나 → (응답 dict, 컵 점구름 (N, 3) mm). K = (fx, fy, cx, cy).
+
+    마스크 점구름으로 자세(point_cloud.classify_state)와 집는 점(중심, 맨 위 높이)을 구한다.
     """
 
     if candidate is None:
         return not_found("컵을 찾지 못했습니다"), NO_CLOUD
 
-    state, box = candidate["state"], candidate["box"]
-
-    if state == "lying" and (0.0, 0.0) in (tuple(candidate["rim_px"]), tuple(candidate["bottom_px"])):
-        return not_found("누운 컵의 키포인트를 확신할 수 없습니다"), NO_CLOUD
-
-    mask = np.zeros(depth_mm.shape, bool)
-    x1, y1, x2, y2 = (int(round(v)) for v in box)
-    mask[max(y1, 0):y2, max(x1, 0):x2] = True
+    mask = candidate["mask"]
     points = mask_points(depth_mm, mask, K, T_base_cam)
     table_z = table_height(depth_mm, mask, K, T_base_cam)
     if table_z is None and len(points):
-        table_z = float(np.percentile(points[:, 2], 5))
+        table_z = float(np.percentile(points[:, 2], 5))  # 테두리가 없을 때만 (마스크가 영상 전체)
 
     cup = cup_points(points, table_z) if table_z is not None else NO_CLOUD
     if len(cup) < MIN_CUP_POINTS:
         return not_found("컵 점구름이 부족합니다"), NO_CLOUD
 
-    center = np.array([cup[:, 0].mean(), cup[:, 1].mean(), np.percentile(cup[:, 2], 95)])
+    top_z = float(np.percentile(cup[:, 2], 95))
+    state, axis, features = classify_state(cup, top_z, inner_profile(depth_mm, mask, K, T_base_cam))
+
+    center = np.array([cup[:, 0].mean(), cup[:, 1].mean(), top_z])
     rim = bottom = center
-
-    if state == "lying":
-        z = top_depth(depth_mm, box)
-        if z is None:
-            return not_found("컵 깊이를 읽지 못했습니다"), NO_CLOUD
-
-        rim_xy, bottom_xy = (
-            transform_point(T_base_cam, deproject(u, v, z, *K))[:2]
-            for u, v in (candidate["rim_px"], candidate["bottom_px"])
-        )
-        axis = principal_axis_xy(cup)
-        if np.dot(axis, rim_xy - bottom_xy) < 0:
-            axis = -axis
+    if axis is not None:
         step = np.append(axis, 0.0) * 10.0
         rim, bottom = center + step, center - step
 
     position, yaw, rim_direction = pick_target(state, center, rim, bottom)
 
+    detail = f"taper {features['taper']:.0f}mm"
+    if features.get("hollow") is not None:
+        detail += f" hollow {features['hollow']:.0f}mm"
+    if "valid" in features:
+        detail += f" inner {features['valid']:.0%}"
+
     response = {
         "found": True,
-        "state": candidate["state"],
+        "color": candidate["color"],
+        "state": state,
         "position": position,
         "yaw": float(yaw),
         "rim_direction": float(rim_direction),
         "confidence": float(candidate["conf"]),
-        "message": f"{candidate['state']} ({candidate['conf']:.2f})",
+        "message": f"{candidate['color']} {state} ({candidate['conf']:.2f}) {detail}",
     }
 
     return response, cup

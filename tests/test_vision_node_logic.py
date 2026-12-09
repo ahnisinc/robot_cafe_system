@@ -3,59 +3,80 @@ import numpy as np
 import pytest
 import yaml
 
-from cafe_vision.detection import build_response, load_mock, mock_response, not_found
+from cafe_vision.detection import build_response, load_mock, mock_response, not_found, pick_candidate
 from test_point_cloud import K, LOOK_DOWN, table
 
 
-def cand(state, box, rim=(320, 240), bottom=(320, 240), conf=0.9):
-    return {"state": state, "conf": conf, "box": box, "rim_px": rim, "bottom_px": bottom}
+def cand(color, mask, conf=0.9):
+    return {"color": color, "conf": conf, "mask": mask}
 
 
-def rotated_rect(center, length, width, deg):
-    return cv2.boxPoints((center, (length, width), deg)).astype(np.int32)
+def circle_mask(center, radius):
+    m = np.zeros((480, 640), np.uint8)
+    cv2.circle(m, center, radius, 1, -1)
+    return m.astype(bool)
 
 
-def end_points(center, half_len, deg):
+def rotated_trapezoid(center, deg, half_len=28, half_narrow=17, half_wide=26):
+    """영상에서 deg(y 아래 기준) 방향으로 넓은 쪽이 향하는 사다리꼴."""
     t = np.radians(deg)
-    dx, dy = half_len * np.cos(t), half_len * np.sin(t)
-    return (center[0] + dx, center[1] + dy), (center[0] - dx, center[1] - dy)
+    ax, ay = np.cos(t), np.sin(t)
+    px, py = -ay, ax
+    cx, cy = center
+    corners = [(-half_len, -half_narrow), (half_len, -half_wide), (half_len, half_wide), (-half_len, half_narrow)]
+    return np.array([[cx + a * ax + b * px, cy + a * ay + b * py] for a, b in corners]).round().astype(np.int32)
 
 
-def test_build_response_inverted_stack_height():
+def poly_mask(poly):
+    m = np.zeros((480, 640), np.uint8)
+    cv2.fillPoly(m, [poly], 1)
+    return m.astype(bool)
+
+
+def test_build_response_inverted_stack():
     d = table()
-    cv2.circle(d, (320, 240), 40, 880, -1)
-    r, cloud = build_response(cand("inverted", (275, 195, 365, 285)), d, K, LOOK_DOWN)
-    assert r["found"] and np.allclose(r["position"], [0, 0, 120], atol=3)
+    cv2.circle(d, (320, 240), 40, 880, -1)  # 120 mm 더미, 윗면 평평
+    r, cloud = build_response(cand("blue", circle_mask((320, 240), 40)), d, K, LOOK_DOWN)
+    assert r["found"] and r["state"] == "inverted" and r["color"] == "blue"
+    assert np.allclose(r["position"], [0, 0, 120], atol=3)
     assert r["confidence"] == 0.9
     assert len(cloud) >= 50 and (cloud[:, 2] > 5).all()
 
 
-def test_build_response_open_cup_uses_rim_height():
+def test_build_response_upright_open_cup():
     d = table()
     cv2.circle(d, (320, 240), 40, 900, -1)
     cv2.circle(d, (320, 240), 30, 990, -1)
-    r, _ = build_response(cand("upright", (275, 195, 365, 285)), d, K, LOOK_DOWN)
+    r, _ = build_response(cand("red", circle_mask((320, 240), 40)), d, K, LOOK_DOWN)
+    assert r["state"] == "upright"
     assert r["position"][2] == pytest.approx(100, abs=3)
 
 
-def test_build_response_lying_axis_from_cloud():
+def test_build_response_lying_rim_direction_from_shape():
+    # 영상 -30°(y 아래) = base +30° (LOOK_DOWN 이 y 를 뒤집음)
     d = table()
-    cv2.fillPoly(d, [rotated_rect((320, 240), 120, 50, -30)], 940)
-    rim, bottom = end_points((320, 240), 50, -30)
-    box = (250, 190, 390, 290)
+    poly = rotated_trapezoid((320, 240), -30)
+    cv2.fillPoly(d, [poly], 940)
+    r, _ = build_response(cand("yellow", poly_mask(poly)), d, K, LOOK_DOWN)
+    assert r["found"] and r["state"] == "lying"
+    assert r["yaw"] == pytest.approx(30, abs=4) and r["rim_direction"] == pytest.approx(30, abs=4)
 
-    r, _ = build_response(cand("lying", box, rim, bottom), d, K, LOOK_DOWN)
-    assert r["found"]
-    assert r["yaw"] == pytest.approx(30, abs=2)
-    assert r["rim_direction"] == pytest.approx(30, abs=2)
+    d = table()
+    poly = rotated_trapezoid((320, 240), 150)  # 넓은 쪽이 반대
+    cv2.fillPoly(d, [poly], 940)
+    r, _ = build_response(cand("yellow", poly_mask(poly)), d, K, LOOK_DOWN)
+    assert r["yaw"] == pytest.approx(30, abs=4) and r["rim_direction"] == pytest.approx(-150, abs=4)
 
-    r, _ = build_response(cand("lying", box, bottom, rim), d, K, LOOK_DOWN)
-    assert r["yaw"] == pytest.approx(30, abs=2)
-    assert r["rim_direction"] == pytest.approx(-150, abs=2)
+
+def test_build_response_message_has_features():
+    d = table()
+    cv2.circle(d, (320, 240), 40, 880, -1)
+    r, _ = build_response(cand("blue", circle_mask((320, 240), 40)), d, K, LOOK_DOWN)
+    assert r["message"].startswith("blue inverted (0.90)") and "taper" in r["message"] and "hollow" in r["message"]
 
 
 def test_build_response_too_few_cup_points():
-    r, cloud = build_response(cand("upright", (300, 220, 340, 260)), table(), K, LOOK_DOWN)
+    r, cloud = build_response(cand("blue", circle_mask((320, 240), 20)), table(), K, LOOK_DOWN)
     assert not r["found"] and "점구름" in r["message"] and len(cloud) == 0
 
 
@@ -64,12 +85,12 @@ def test_build_response_not_found_without_candidate():
     assert not r["found"] and "찾지" in r["message"] and len(cloud) == 0
 
 
-def test_build_response_lying_without_keypoint_is_not_found():
-    d = table()
-    cv2.fillPoly(d, [rotated_rect((320, 240), 120, 50, -30)], 940)
-    r, _ = build_response(cand("lying", (250, 190, 390, 290), (0.0, 0.0), (270, 240)), d, K, LOOK_DOWN)
-    assert r["found"] is False
-    assert "키포인트" in r["message"]
+def test_pick_candidate_filters_color_and_threshold():
+    cands = [{"color": "red", "conf": 0.9}, {"color": "blue", "conf": 0.6}, {"color": "blue", "conf": 0.8}]
+    assert pick_candidate(cands, "blue", 0.5)["conf"] == 0.8
+    assert pick_candidate(cands, "yellow", 0.5) is None
+    assert pick_candidate(cands, "", 0.5)["conf"] == 0.9
+    assert pick_candidate(cands, "blue", 0.85) is None
 
 
 def test_mock_files_are_inside_virtual_workspace():

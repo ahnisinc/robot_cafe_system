@@ -1,11 +1,9 @@
+# YOLO segment 데이터셋: 라벨 = 컵 외곽선(다각형) + 색. 자세는 점구름으로 판정하므로 라벨하지 않는다.
 path: ~/cafe_vision_dataset
 train: images/train
 val: images/val
 
-kpt_shape: [2, 3]
-flip_idx: [0, 1]
-
 names:
-  0: upright
-  1: inverted
-  2: lying
+  0: yellow
+  1: blue
+  2: red

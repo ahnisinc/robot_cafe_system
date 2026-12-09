@@ -1,11 +1,9 @@
 import yaml
 
-from cafe_vision.detector import STATES
+from cafe_vision.detector import COLORS
 
 
-def test_dataset_config_matches_vision_constants():
+def test_dataset_config_matches_colors():
     cfg = yaml.safe_load(open("cobot1_ws/src/cafe_vision/training/cup.yaml"))
-    assert cfg["kpt_shape"] == [2, 3]
-    assert cfg["flip_idx"] == [0, 1]
-    assert cfg["names"] == {0: "upright", 1: "inverted", 2: "lying"}
-    assert tuple(cfg["names"][i] for i in range(3)) == STATES
+    assert cfg["names"] == dict(enumerate(COLORS))
+    assert "kpt_shape" not in cfg

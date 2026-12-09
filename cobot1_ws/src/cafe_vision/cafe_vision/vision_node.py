@@ -2,7 +2,7 @@
 
 - mock 모드 (mock_file 지정): 카메라, 모델, TF 없이 yaml 값을 그대로 돌려준다 (시뮬레이션).
 - 실제 모드: 카메라는 압축 토픽(color: compressed, depth: compressedDepth)으로 받는다.
-  YOLO 추론 → 신뢰도 최고 후보 → 깊이로 3D → TF(base→link_6) · X(link_6→카메라).
+  YOLO seg(색) → 요청 색 중 신뢰도 최고 후보 → 마스크 점구름으로 자세·집는 점 → TF(base→link_6) · X(link_6→카메라).
 """
 
 import os
@@ -16,8 +16,8 @@ from rclpy.time import Time
 
 from cafe_interfaces.srv import DetectCup
 
-from .detection import build_response, decode_compressed_depth, load_mock, mock_response, not_found
-from .geometry import choose_best, tf_to_matrix
+from .detection import build_response, decode_compressed_depth, load_mock, mock_response, not_found, pick_candidate
+from .geometry import tf_to_matrix
 
 FRAME_TIMEOUT = 1.0
 
@@ -132,7 +132,10 @@ class VisionNode(Node):
         t, q = tf.transform.translation, tf.transform.rotation
         T_base_cam = tf_to_matrix([t.x, t.y, t.z], [q.x, q.y, q.z, q.w]) @ self.X
 
-        candidate = choose_best(self.detector.detect(self.color), self.p["confidence_threshold"])
+        candidate = pick_candidate(self.detector.detect(self.color), color, self.p["confidence_threshold"])
+        if candidate is None:
+            return not_found(f"{color} 컵이 보이지 않습니다" if color else "컵을 찾지 못했습니다")
+
         result, cloud = build_response(candidate, self.depth, self.K, T_base_cam)
         if result["found"]:
             self._publish_pick(result, cloud)

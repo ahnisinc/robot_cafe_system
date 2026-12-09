@@ -57,7 +57,8 @@ class VisionNode(Node):
     def _setup_camera(self, group):
 
         from cv_bridge import CvBridge
-        from sensor_msgs.msg import CameraInfo, CompressedImage
+        from geometry_msgs.msg import PoseStamped
+        from sensor_msgs.msg import CameraInfo, CompressedImage, PointCloud2
         from tf2_ros import Buffer, TransformListener
 
         from .detector import YoloCupDetector
@@ -82,6 +83,10 @@ class VisionNode(Node):
         self.create_subscription(CompressedImage, self.p["color_topic"], self.cb_color, 10, callback_group=group)
         self.create_subscription(CompressedImage, self.p["depth_topic"], self.cb_depth, 10, callback_group=group)
         self.create_subscription(CameraInfo, self.p["info_topic"], self.cb_info, 10, callback_group=group)
+
+        # RViz 시연용: 마지막 탐지의 컵 점구름과 집는 점
+        self.cloud_pub = self.create_publisher(PointCloud2, "/vision/cup_cloud", 1)
+        self.pick_pub = self.create_publisher(PoseStamped, "/vision/cup_pick", 1)
 
         self.get_logger().info(f"실제 모드: model={self.p['model_path']}")
 
@@ -125,8 +130,28 @@ class VisionNode(Node):
         T_base_cam = tf_to_matrix([t.x, t.y, t.z], [q.x, q.y, q.z, q.w]) @ self.X
 
         candidate = choose_best(self.detector.detect(self.color), self.p["confidence_threshold"])
-        result, _ = build_response(candidate, self.depth, self.K, T_base_cam)
+        result, cloud = build_response(candidate, self.depth, self.K, T_base_cam)
+        if result["found"]:
+            self._publish_pick(result, cloud)
         return result
+
+    def _publish_pick(self, result, cloud):
+        """컵 점구름과 집는 점을 RViz 용으로 발행 (mm → m)."""
+
+        from geometry_msgs.msg import PoseStamped
+        from scipy.spatial.transform import Rotation
+        from sensor_msgs_py import point_cloud2
+        from std_msgs.msg import Header
+
+        header = Header(frame_id=self.p["base_frame"], stamp=self.get_clock().now().to_msg())
+        self.cloud_pub.publish(point_cloud2.create_cloud_xyz32(header, (cloud / 1000.0).tolist()))
+
+        pose = PoseStamped(header=header)
+        p = pose.pose.position
+        p.x, p.y, p.z = (float(v) / 1000.0 for v in result["position"])
+        q = pose.pose.orientation
+        q.x, q.y, q.z, q.w = Rotation.from_euler("z", result["yaw"], degrees=True).as_quat()
+        self.pick_pub.publish(pose)
 
 
 def main(args=None):

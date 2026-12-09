@@ -13,6 +13,7 @@
 |---|---|
 | `geometry.py` | 픽셀 → 3D, TF → 행렬, 집는 점 계산 (순수 함수) |
 | `detection.py` | 탐지 후보 → 서비스 응답 |
+| `point_cloud.py` | 상자 안 깊이 → 컵 점구름, 테이블 높이, 주축 (순수 함수) |
 | `detector.py` | YOLO 추론 (ultralytics 는 여기서만 사용) |
 | `hand_eye.py` | 체커보드 포즈, 핸드-아이 계산, 검증 편차 |
 
@@ -93,6 +94,21 @@ TF 프레임 이름이 다르면 `-p base_frame:=... -p flange_frame:=...` 로 �
    ros2 service call /vision/detect_cup cafe_interfaces/srv/DetectCup
    ```
    출력된 `position` 을 자로 잰 실제 컵 위치와 비교합니다.
+
+### RViz 로 탐지 결과 보기 (Point Cloud)
+
+집는 점은 YOLO 상자 안 깊이로 만든 **컵 점구름**에서 구합니다 (`point_cloud.py`):
+상자 바깥 테두리 높이를 테이블로 보고 그보다 5 mm 높은 점만 컵으로 남겨, 중심(x, y)과 맨 위 높이(z),
+누운 컵은 점구름 주축으로 컵 방향을 계산합니다. 탐지할 때마다 아래 두 토픽이 갱신됩니다.
+
+| 토픽 | 타입 | 내용 |
+|---|---|---|
+| `/vision/cup_cloud` | `sensor_msgs/PointCloud2` | 컵으로 남긴 점 (`base_link` 기준) |
+| `/vision/cup_pick` | `geometry_msgs/PoseStamped` | 집는 점과 그리퍼 yaw (화살표) |
+
+bringup 이 띄운 RViz 에서 Fixed Frame 을 `base_link` 로 두고 Add → By topic 으로 두 토픽을 추가한 뒤
+`ros2 service call /vision/detect_cup cafe_interfaces/srv/DetectCup` 를 부르면 보입니다.
+시뮬레이션의 mock 모드는 카메라가 없어 발행하지 않습니다 (`REAL_CAMERA=1` 또는 실제 모드에서만).
 
 ## 4. 실제 로봇 전 꼭 확인할 것
 

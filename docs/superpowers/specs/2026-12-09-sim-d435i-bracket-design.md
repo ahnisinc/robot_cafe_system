@@ -2,7 +2,7 @@
 
 - 날짜: 2026-12-09
 - 크기: 작은 변경 (짧은 설계)
-- 참고: `~/cobot2_ws/src/m0609_rg2_bringup` (= `~/m0609_rg2_integration`, ROKEY-SPARK) 의 통합 bringup
+- 참고: `m0609_rg2_integration` (ROKEY-SPARK) 의 통합 bringup
 
 ## 목적
 
@@ -23,8 +23,10 @@ RealSense 토픽이 `/camera/camera/...` 로 나와(노드 이름 미지정) 비
     그리퍼(virtual: `gripper_virtual_node.py`, real: OnRobot Modbus) → `gripper_joint_state_publisher.py` → `/gripper_joint_states`,
     `joint_state_publisher`(100 Hz) → `robot_state_publisher`(100 Hz), RealSense(`camera:=true` 일 때, `namespace='/'`, `name='camera'`, IMU 끔), RViz.
     인자: `mode`, `host`, `port`, `rt_host`, `camera`, `rviz`. 다른 점은 URDF 경로와 RViz 설정뿐.
-  - `rviz/cafe.rviz`: 참고 `default.rviz` + `/vision/cup_cloud`(PointCloud2), `/vision/cup_pick`(Pose).
-- **`scripts/cafe_env.sh`**: `DOOSAN_WS` 기본값을 `~/cobot2_ws` 로 (참고 bringup·doosan-robot2·onrobot 이 빌드돼 있음). 다른 경로는 지금처럼 `DOOSAN_WS=...` 로.
+  - `rviz/cafe.rviz`: 직접 작성 (로봇 모델, 카메라 영상·점구름, `/vision/cup_cloud`, `/vision/cup_pick`).
+- **의존 패키지는 cobot1_ws 안에서** (2026-12-09 수정: 다른 과정 워크스페이스와 저작권이 달라 cobot2_ws 에 기대지 않는다):
+  `scripts/setup_deps.sh` 가 doosan-robot2, onrobot-ros2, m0609_rg2_integration 을 `cobot1_ws/src/external/` 에 받아(커밋 안 함) 함께 빌드한다.
+  `DOOSAN_WS` 는 기본값 없이, 다른 워크스페이스를 겹쳐 쓸 때만 지정.
 - **`scripts/start_sim.sh`**: `ros2 launch cafe_bringup bringup.launch.py mode:=… host:=… camera:=<REAL_CAMERA 또는 real 이면 true>`.
   그리퍼 상태 토픽이 모드와 상관없이 `/gripper_joint_states` 가 되므로 `GRIP_TOPIC` 분기를 없앤다 (`coffee_process` 기본값 그대로).
   `RVIZ=false` 로 RViz 를 끌 수 있게 한다.
@@ -36,7 +38,6 @@ Gazebo 등 물리·카메라 영상 시뮬레이션 (가상 모드의 D435i 는 
 
 ## 제약·주의
 
-- `~/cobot2_ws` 에는 수업용 `robot_control` 패키지도 있어 이 저장소의 `robot_control` 과 이름이 같다. `cafe_env.sh` 가 이 저장소를 나중에 source 하므로 이 저장소 쪽이 쓰인다.
 - 가상 그리퍼(참고 버전)도 닫으면 약 7.1 mm 라 `min_grip_width_mm: 5.0` (가상) 이 그대로 맞다.
 
 ## 확인

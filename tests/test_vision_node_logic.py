@@ -137,3 +137,10 @@ def test_pick_candidate_skips_masks_cut_by_image_edge():
     inside = np.zeros((48, 64), bool); inside[20:30, 20:30] = True
     cands = [{"color": "blue", "conf": 0.9, "mask": edge}, {"color": "blue", "conf": 0.6, "mask": inside}]
     assert pick_candidate(cands, "blue", 0.5)["conf"] == 0.6
+
+
+def test_build_response_small_far_cup_has_too_few_points():
+    d = table()
+    cv2.circle(d, (320, 240), 10, 880, -1)
+    r, _ = build_response(cand("blue", circle_mask((320, 240), 10)), d, K, LOOK_DOWN)
+    assert not r["found"] and "점구름" in r["message"]

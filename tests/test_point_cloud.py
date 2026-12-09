@@ -157,3 +157,13 @@ def test_tall_tapered_stack_is_not_lying():
     cup = np.array(pts)
     state, axis, features = classify_state(cup, 120.0, (1.0, 120.0), table_z=0.0)
     assert state == "inverted" and axis is None and features["taper"] >= 8
+
+
+def test_inner_center_follows_top_not_side_wall():
+    """비스듬히 보여 옆면이 넓게 잡힌 뒤집힌 컵: 가운데 판정은 마스크 무게중심이 아니라 맨 윗면 중심에서."""
+    d = table()
+    cv2.circle(d, (340, 240), 25, 880, -1)
+    d[215:265, 260:315] = 990
+    mask = circle_mask((340, 240), 25)
+    mask[215:265, 260:315] = True
+    assert state_of(d, mask)[0] == "inverted"

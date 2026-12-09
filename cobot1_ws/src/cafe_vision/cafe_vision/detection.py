@@ -26,7 +26,7 @@ def not_found(message):
     }
 
 
-MIN_CUP_POINTS = 50
+MIN_CUP_POINTS = 200
 NO_CLOUD = np.empty((0, 3))
 
 

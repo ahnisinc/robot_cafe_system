@@ -12,7 +12,7 @@
 
 import os
 
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, RegisterEventHandler
 from launch.conditions import IfCondition
@@ -23,8 +23,38 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 
+REQUIRED = {
+    "dsr_description2": "팔 URDF + ros2_control",
+    "dsr_controller2": "컨트롤러 설정",
+    "dsr_bringup2": "DRCF 에뮬레이터 (mode:=virtual)",
+    "m0609_rg2_bringup": "RG2 모델·브라켓 메시·그리퍼 노드",
+    "onrobot_rg_control": "실제 RG2 드라이버 (mode:=real)",
+    "realsense2_description": "D435i 모델",
+}
+
+
+def check_dependencies():
+    """xacro 안쪽의 PackageNotFoundError 대신 무엇을 설치할지 알려 주고 멈춘다."""
+
+    missing = []
+    for package, why in REQUIRED.items():
+        try:
+            get_package_share_directory(package)
+        except PackageNotFoundError:
+            missing.append(f"  - {package} ({why})")
+
+    if missing:
+        raise RuntimeError(
+            "로봇 bringup 에 필요한 패키지를 찾을 수 없습니다:\n" + "\n".join(missing) + "\n\n"
+            "저장소 루트에서 외부 의존 패키지를 받고 빌드한 뒤 다시 실행하세요:\n"
+            "  ./scripts/setup_deps.sh && ./scripts/build.sh && source scripts/cafe_env.sh\n"
+            "(realsense2_description 은 sudo apt install ros-jazzy-realsense2-description)"
+        )
+
+
 def generate_launch_description():
 
+    check_dependencies()
     share = get_package_share_directory("cafe_bringup")
 
     args = [

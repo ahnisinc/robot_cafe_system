@@ -79,11 +79,20 @@ def end_widths(cup, axis, end=0.3):
 
 
 def inner_profile(depth_mm, mask, K, T_base_cam, inner=INNER_RATIO):
-    """마스크 중심부(등가 반지름의 inner 배 이내) 픽셀의 (유효 깊이 비율, base z 중앙값 또는 None)."""
+    """컵 중심부(맨 윗면 중심에서 등가 반지름의 inner 배 이내) 픽셀의 (유효 깊이 비율, base z 중앙값 또는 None).
 
-    v, u = np.nonzero(mask)
+    중심은 마스크 무게중심이 아니라 맨 윗면(깊이가 가장 가까운 픽셀들)의 무게중심이다.
+    비스듬히 보이면 옆면이 마스크에 넓게 들어가 무게중심이 옆면으로 밀리기 때문이다 (위에서 내려다본다는 가정).
+    """
+
+    radius = np.sqrt(mask.sum() / np.pi) * inner
+    valid = mask & (depth_mm > 0)
+    if valid.any():
+        nearest = np.percentile(depth_mm[valid], 5)
+        v, u = np.nonzero(valid & (depth_mm <= nearest + 15))
+    else:
+        v, u = np.nonzero(mask)
     cu, cv = u.mean(), v.mean()
-    radius = np.sqrt(len(u) / np.pi) * inner
 
     rows, cols = np.indices(mask.shape)
     center = mask & ((cols - cu) ** 2 + (rows - cv) ** 2 <= radius ** 2)

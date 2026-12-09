@@ -107,22 +107,34 @@ ros2 launch rosbridge_server rosbridge_websocket_launch.xml
 
 ## Execution
 
-### 로봇 환경 (DOOSAN_WS)
+### 로봇 환경
 
 로봇 bringup 은 이 저장소의 `cafe_bringup` 패키지입니다: **M0609 + RG2 + 카메라 브라켓 + RealSense D435i** 모델과
 에뮬레이터/실제 컨트롤러, 그리퍼, (선택) RealSense 드라이버, RViz 를 한 번에 띄웁니다. 가상과 실제가 같은 모델을 씁니다.
 
-이 패키지는 doosan-robot2, onrobot-ros2, `m0609_rg2_bringup`([m0609_rg2_integration](https://github.com/ROKEY-SPARK/m0609_rg2_integration))
-이 빌드된 워크스페이스 위에서 동작합니다. 기본은 `~/cobot2_ws` 이고 다르면 `DOOSAN_WS=<경로>` 로 지정합니다.
+필요한 외부 패키지는 **cobot1_ws 안에** 받아 함께 빌드합니다. 저장소에는 올리지 않고(`.gitignore`), 각자의 라이선스를 따릅니다.
+
+| 패키지 | 출처 | 라이선스 |
+|---|---|---|
+| doosan-robot2 (dsr_*) | ROKEY-SPARK/doosan-robot2_jazzy | Apache-2.0 |
+| onrobot-ros2 | ABC-iRobotics/onrobot-ros2 | MIT |
+| m0609_rg2_bringup (RG2 모델·브라켓 메시·그리퍼 노드) | ROKEY-SPARK/m0609_rg2_integration | 표기 없음 |
+
+```bash
+./scripts/setup_deps.sh     # cobot1_ws/src/external/ 에 받고 DSR_ROBOT2 패치 (처음 한 번)
+./scripts/build.sh          # cobot1_ws 전체 빌드
+```
+
+apt 의존(ros2_control, realsense2_camera/description, xacro, pymodbus 등)과 DRCF 에뮬레이터 도커 이미지는
+m0609_rg2_integration README 의 설치 절과 같습니다.
 
 ```bash
 ros2 launch cafe_bringup bringup.launch.py                      # 가상 (스크립트가 대신 띄움)
 ros2 launch cafe_bringup bringup.launch.py camera:=true         # + RealSense (/camera/color/..., IMU 끔)
 ```
 
-- `scripts/cafe_env.sh` 는 DOOSAN_WS 의 `dsr_common2` 파이썬 경로가 환경에 안 잡히면(`DR_init` import 실패) 직접 더합니다.
-  근본 해결은 그 워크스페이스에서 `colcon build --packages-select dsr_common2`.
-- `~/cobot2_ws` 의 수업용 `robot_control` 패키지와 이름이 겹치지만, 이 저장소를 나중에 source 하므로 이 저장소 쪽이 쓰입니다.
+- 이미 빌드된 다른 워크스페이스를 겹쳐 쓰려면 `DOOSAN_WS=<경로>` 를 지정합니다 (기본은 없음, cobot1_ws 만 사용).
+- `scripts/cafe_env.sh` 는 `dsr_common2` 파이썬 경로가 환경에 안 잡히면(`DR_init` import 실패) 직접 더합니다.
 - RViz 를 띄우지 않으려면 `RVIZ=false ./scripts/start_sim.sh`.
 
 ### Simulation

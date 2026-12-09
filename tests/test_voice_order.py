@@ -106,3 +106,19 @@ def test_transcribe_wraps_api_errors(monkeypatch):
     monkeypatch.setattr(voice_order, "OpenAI", Boom)
     with pytest.raises(STTUnavailable, match="음성 인식 실패"):
         voice_order.transcribe(b"x", "voice.webm", "audio/webm")
+
+
+def test_transcribe_hides_error_details_and_sets_timeout(monkeypatch):
+    seen = {}
+
+    class Unauthorized:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+            raise RuntimeError("Incorrect API key provided: sk-abc***wxyz")
+
+    monkeypatch.setattr(voice_order, "OPENAI_API_KEY", "test-key")
+    monkeypatch.setattr(voice_order, "OpenAI", Unauthorized)
+    with pytest.raises(STTUnavailable) as info:
+        voice_order.transcribe(b"x", "voice.webm", "audio/webm")
+    assert "sk-" not in str(info.value)
+    assert seen["timeout"] == 20 and seen["max_retries"] == 1

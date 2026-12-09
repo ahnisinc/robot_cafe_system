@@ -157,3 +157,20 @@ def test_picker_validates_all_targets_before_moving():
         CupPicker(robot, io, FakeVision([low_cup]), CFG).run(lambda: None, print)
     assert not [c for c in robot.calls if c[0] == "cartesian"]
     assert io.calls == []
+
+
+class FailingCloseIO(FakeIO):
+
+    def set_gripper(self, command):
+        self.calls.append(command)
+        if command == "close":
+            raise RuntimeError("컵을 잡지 못했습니다")
+
+
+def test_picker_lifts_before_failing_on_empty_grasp():
+    """빈 그리퍼로 실패하면 컵 위로 빠진 뒤 실패해야 초기화(trash 관절 이동)가 테이블을 쓸지 않는다."""
+    robot = FakeRobot()
+    with pytest.raises(RuntimeError, match="잡지 못했습니다"):
+        CupPicker(robot, FailingCloseIO(), FakeVision([FOUND_INVERTED]), CFG).run(lambda: None, print)
+    lift = plan_pick(FOUND_INVERTED, CFG)[4][1]
+    assert robot.calls[-1] == ("cartesian", lift)

@@ -5,7 +5,7 @@ from onrobot_rg_msgs.srv import SetCommand
 from sensor_msgs.msg import JointState
 from std_srvs.srv import Trigger
 
-from .grip_check import check_grip, wait_settled
+from .grip_check import check_grip, rg2_width_mm, wait_settled
 
 
 def call_service(client, request, timeout):
@@ -129,16 +129,17 @@ class IOClient:
         if command not in self.GRIPPER_COMMANDS:
             raise ValueError(f"Unknown gripper command: {command}")
 
+        self._finger = None
         request = SetCommand.Request(command=self.GRIPPER_COMMANDS[command])
         result = call_service(self._gripper, request, 10.0)
 
         if not result.success:
             raise RuntimeError(f"gripper {command} failed: {result.message}")
 
-        finger = wait_settled(lambda: self._finger)
+        width = wait_settled(lambda: None if self._finger is None else rg2_width_mm(self._finger))
 
         if command == "close" and self.min_grip_width_mm:
-            width = check_grip(finger, self.min_grip_width_mm)
+            check_grip(width, self.min_grip_width_mm)
             self._logger.info(f"그리퍼 닫힘: 폭 {width:.1f} mm")
 
 

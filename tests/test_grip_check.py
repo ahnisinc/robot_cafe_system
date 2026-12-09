@@ -44,11 +44,23 @@ def test_wait_settled_times_out_without_topic():
 
 def test_check_grip_rejects_empty_gripper():
     with pytest.raises(RuntimeError, match="컵을 잡지 못했습니다"):
-        check_grip(CLOSED, 15.0)
+        check_grip(rg2_width_mm(CLOSED), 15.0)
 
 
 def test_check_grip_accepts_cup_width():
     joint_mid = 0.0
     width = rg2_width_mm(joint_mid)
-    assert check_grip(joint_mid, 15.0) == width
+    assert check_grip(width, 15.0) == width
     assert 15 < width < 112
+
+
+def test_wait_settled_tolerates_register_flicker():
+    """실제 RG2 폭은 0.1 mm 단위라 멈춰 있어도 한두 칸 떨린다 (폭 mm 로 비교)."""
+    clock = FakeClock()
+    flicker = lambda: 84.0 + 0.2 * (int(clock.t / 0.02) % 2)
+    assert wait_settled(flicker, clock=clock, sleep=clock.sleep) == pytest.approx(84.1, abs=0.2)
+
+
+def test_check_grip_rejects_gripper_that_never_closed():
+    with pytest.raises(RuntimeError, match="닫히지 않았습니다"):
+        check_grip(rg2_width_mm(OPEN), 15.0)

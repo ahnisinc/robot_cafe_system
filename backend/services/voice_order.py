@@ -32,13 +32,14 @@ def transcribe(audio, filename, content_type):
         raise STTUnavailable("OPENAI_API_KEY 가 없습니다 (.env 확인)")
 
     try:
-        client = OpenAI(api_key=OPENAI_API_KEY)
+        client = OpenAI(api_key=OPENAI_API_KEY, timeout=20, max_retries=1)
         result = client.audio.transcriptions.create(
             model="whisper-1",
             file=(filename, io.BytesIO(audio), content_type),
             language="ko",
         )
     except Exception as exc:
-        raise STTUnavailable(f"음성 인식 실패: {exc}") from exc
+        print("Whisper error:", type(exc).__name__, exc)
+        raise STTUnavailable("음성 인식 실패: 인터넷 연결과 OPENAI_API_KEY 를 확인하세요") from exc
 
     return result.text.strip()

@@ -71,12 +71,18 @@ class CupPicker:
             if kind == "move":
                 self.robot.check_cartesian(value)
 
-        for kind, value in plan:
+        for index, (kind, value) in enumerate(plan):
             checkpoint()
-            if kind == "gripper":
-                self.io.set_gripper(value)
-            else:
+            if kind == "move":
                 self.robot.move_cartesian(value, velocity, acceleration)
+                continue
+
+            try:
+                self.io.set_gripper(value)
+            except Exception:
+                if value == "close":
+                    self.robot.move_cartesian(plan[index + 1][1], velocity, acceleration)
+                raise
 
     def _detect(self, checkpoint):
 

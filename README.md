@@ -107,6 +107,24 @@ ros2 launch rosbridge_server rosbridge_websocket_launch.xml
 
 ## Execution
 
+### 로봇 환경 (DOOSAN_WS)
+
+로봇 bringup 은 이 저장소의 `cafe_bringup` 패키지입니다: **M0609 + RG2 + 카메라 브라켓 + RealSense D435i** 모델과
+에뮬레이터/실제 컨트롤러, 그리퍼, (선택) RealSense 드라이버, RViz 를 한 번에 띄웁니다. 가상과 실제가 같은 모델을 씁니다.
+
+이 패키지는 doosan-robot2, onrobot-ros2, `m0609_rg2_bringup`([m0609_rg2_integration](https://github.com/ROKEY-SPARK/m0609_rg2_integration))
+이 빌드된 워크스페이스 위에서 동작합니다. 기본은 `~/cobot2_ws` 이고 다르면 `DOOSAN_WS=<경로>` 로 지정합니다.
+
+```bash
+ros2 launch cafe_bringup bringup.launch.py                      # 가상 (스크립트가 대신 띄움)
+ros2 launch cafe_bringup bringup.launch.py camera:=true         # + RealSense (/camera/color/..., IMU 끔)
+```
+
+- `scripts/cafe_env.sh` 는 DOOSAN_WS 의 `dsr_common2` 파이썬 경로가 환경에 안 잡히면(`DR_init` import 실패) 직접 더합니다.
+  근본 해결은 그 워크스페이스에서 `colcon build --packages-select dsr_common2`.
+- `~/cobot2_ws` 의 수업용 `robot_control` 패키지와 이름이 겹치지만, 이 저장소를 나중에 source 하므로 이 저장소 쪽이 쓰입니다.
+- RViz 를 띄우지 않으려면 `RVIZ=false ./scripts/start_sim.sh`.
+
 ### Simulation
 
 ```bash
@@ -128,7 +146,9 @@ curl -X POST localhost:5000/api/control/start    # IDLE (주문 대기)
 저장소 루트 `.env` 에 `OPENAI_API_KEY=...` 를 넣어야 하고(인터넷 필요), 브라우저는 마이크를 localhost(또는 https)에서만 허용하므로
 키오스크는 백엔드를 띄운 PC 에서 `http://localhost:5000` 으로 엽니다.
 
-시뮬레이션에서는 카메라 대신 가짜 탐지 결과를 씁니다 (기본: 뒤집힌 컵). 다른 컵 상태로 해 보려면:
+메뉴마다 컵 색이 정해져 있습니다 (레시피 `cup_color`): 아메리카노 **blue**, 라떼 **yellow**, 카푸치노 **red**.
+
+시뮬레이션에서는 카메라 대신 가짜 탐지 결과를 씁니다 (기본: 뒤집힌 컵, 어떤 색 요청에도 답함). 다른 컵 상태로 해 보려면:
 
 ```bash
 MOCK_DETECTION=config/robot/virtual/mock/lying.yaml ./scripts/start_sim.sh   # upright / inverted / lying
@@ -140,7 +160,7 @@ MOCK_DETECTION=config/robot/virtual/mock/lying.yaml ./scripts/start_sim.sh   # u
 REAL_CAMERA=1 ./scripts/start_sim.sh
 ```
 
-로봇이 가상이라 TF 가 실제 손목 위치와 다르므로, 나온 좌표는 의미가 없습니다. 탐지 상태(`log/sim/vision.log`)만 보세요.
+로봇이 가상이라 TF 가 실제 손목 위치와 다르므로, 나온 좌표는 의미가 없습니다. 탐지 결과(`log/sim/vision.log` 의 색·자세·판정 값)만 보세요.
 
 ### Real
 

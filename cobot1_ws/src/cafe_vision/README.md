@@ -5,16 +5,16 @@
 
 | 노드 | 역할 |
 |---|---|
-| `vision_node` | `/vision/detect_cup` 서비스. 컵 상태(upright / inverted / lying)와 base 기준 집는 점 |
+| `vision_node` | `/vision/detect_cup` 서비스. 요청 색(yellow / blue / red)의 컵을 찾아 자세(upright / inverted / lying)와 base 기준 집는 점 |
 | `calibrate_node` | 체커보드 핸드-아이 캘리브레이션 (카메라가 손목에 어떻게 달렸는지) |
 | `capture_node` | 학습용 사진 촬영 |
 
 | 코드 | 역할 |
 |---|---|
 | `geometry.py` | 픽셀 → 3D, TF → 행렬, 집는 점 계산 (순수 함수) |
-| `detection.py` | 탐지 후보 → 서비스 응답 |
-| `point_cloud.py` | 상자 안 깊이 → 컵 점구름, 테이블 높이, 주축 (순수 함수) |
-| `detector.py` | YOLO 추론 (ultralytics 는 여기서만 사용) |
+| `detection.py` | 요청 색 후보 고르기, 후보 → 서비스 응답, mock 응답 |
+| `point_cloud.py` | 마스크 안 깊이 → 컵 점구름, 테이블 높이, 자세 판정 (순수 함수) |
+| `detector.py` | YOLO seg 추론: 색 클래스 + 마스크 (ultralytics 는 여기서만 사용) |
 | `hand_eye.py` | 체커보드 포즈, 핸드-아이 계산, 검증 편차 |
 
 실제 로봇에서 쓰기까지의 순서: **설치 → 핸드-아이 캘리브레이션 → 데이터 촬영·라벨링·학습 → 실행**.
@@ -48,8 +48,7 @@ URDF 의 장착값은 실측값이 아니므로 체커보드로 직접 구합니
 
    ```bash
    source scripts/cafe_env.sh
-   ros2 launch m0609_rg2_bringup bringup_camera.launch.py mode:=real host:=<로봇 IP>
-   ros2 run robot_driver driver_node
+   ros2 launch cafe_bringup bringup.launch.py mode:=real host:=<로봇 IP> camera:=true
    ros2 run cafe_vision calibrate_node --ros-args \
        -p output_file:=$PWD/config/robot/real/camera_extrinsics.yaml
    ```
@@ -65,49 +64,66 @@ TF 프레임 이름이 다르면 `-p base_frame:=... -p flange_frame:=...` 로 �
 
 ## 3. 데이터 촬영 · 라벨링 · 학습
 
-모델은 컵 하나마다 **상자 + 상태(3클래스) + 키포인트 2개**(0 = `rim` 입구 중심, 1 = `bottom` 바닥 중심)를 찾습니다.
-두 키포인트를 이으면 누운 컵의 방향과 입구 쪽을 알 수 있습니다. 정의는 `training/cup.yaml` 입니다.
+모델은 **YOLO seg** 이고 클래스는 컵 **색** 3개입니다: `0 yellow`, `1 blue`, `2 red` (`training/cup.yaml`).
+메뉴마다 컵 색이 정해져 있고(레시피 `cup_color`: 아메리카노 blue, 라떼 yellow, 카푸치노 red), 주문한 메뉴의 색 컵만 집습니다.
+컵이 어떤 자세인지는 모델이 아니라 **점구름 모양**으로 판정하므로 라벨하지 않습니다 (아래 "자세 판정").
 
-1. **촬영**: 실제 탐지와 같은 `cup_look` 자세로 로봇을 옮긴 뒤
+1. **촬영**: 실제 탐지와 같은 `cup_look` 자세(위에서 내려다봄)로 로봇을 옮긴 뒤
 
    ```bash
    ros2 run cafe_vision capture_node      # s: 저장, q: 종료 → ~/cafe_vision_dataset/raw/
    ```
-   - 상태별로 100장 이상: 뒤집힌 컵 더미(1–10개 높이), 누운 컵(여러 방향, 입구 방향 섞기), 바로 선 컵 1개.
-   - 테이블 위 위치, 조명, 주변 물건을 바꿔 가며 찍습니다. 컵이 여러 개 함께 보이는 사진도 넣습니다.
-2. **라벨링**: [CVAT](https://www.cvat.ai/) 등에서 컵마다 상자, 클래스(`upright`/`inverted`/`lying`), 키포인트 `rim`, `bottom` 을 답니다.
-   - 위에서 봐서 가려지는 키포인트(예: 뒤집힌 컵의 `rim`)는 visibility 0 으로 표시합니다.
-   - "Ultralytics YOLO Pose" 형식으로 내보내 `~/cafe_vision_dataset/images/{train,val}`, `labels/{train,val}` 로 둡니다 (val 은 약 20%).
-3. **학습** (RTX 3060 6GB 기준 yolov8n-pose 권장)
+   - 색별로 100장 이상. 자세(뒤집힌 더미 1–10개, 누운 컵 여러 방향, 바로 선 컵)를 섞어야 마스크가 자세와 상관없이 잘 나옵니다.
+   - 시연장 조명에서도 찍습니다 (색이 조명에 따라 달라 보임). 여러 색 컵이 함께 보이는 사진도 넣습니다.
+2. **라벨링**: [CVAT](https://www.cvat.ai/) 등에서 컵마다 **외곽선(다각형)** 과 색 클래스만 답니다.
+   - 뒤집힌 컵 더미는 위에서 보이는 맨 위 컵의 외곽선 하나로 답니다.
+   - "Ultralytics YOLO Segmentation" 형식으로 내보내 `~/cafe_vision_dataset/images/{train,val}`, `labels/{train,val}` 로 둡니다 (val 은 약 20%).
+3. **학습** (RTX 3060 6GB 기준 yolov8n-seg 권장)
 
    ```bash
-   yolo pose train data=cobot1_ws/src/cafe_vision/training/cup.yaml model=yolov8n-pose.pt imgsz=640 epochs=100
-   cp runs/pose/train/weights/best.pt cobot1_ws/src/cafe_vision/models/cup_pose.pt
+   yolo segment train data=cobot1_ws/src/cafe_vision/training/cup.yaml model=yolov8n-seg.pt imgsz=640 epochs=100
+   cp runs/segment/train/weights/best.pt cobot1_ws/src/cafe_vision/models/cup_pose.pt
    ```
-   가중치 파일(`*.pt`)은 git 에 올리지 않습니다.
+   파일 이름은 실행 스크립트가 찾는 `cup_pose.pt` 그대로 둡니다. 가중치 파일(`*.pt`)은 git 에 올리지 않습니다.
 4. **탐지 확인** (로봇을 움직이지 않음)
 
    ```bash
    ros2 run cafe_vision vision_node --ros-args \
        -p model_path:=$PWD/cobot1_ws/src/cafe_vision/models/cup_pose.pt \
        -p extrinsics_file:=$PWD/config/robot/real/camera_extrinsics.yaml
-   ros2 service call /vision/detect_cup cafe_interfaces/srv/DetectCup
+   ros2 service call /vision/detect_cup cafe_interfaces/srv/DetectCup "{color: blue}"
    ```
-   출력된 `position` 을 자로 잰 실제 컵 위치와 비교합니다.
+   출력된 `position` 을 자로 잰 실제 컵 위치와, `state` 를 실제 자세와 비교합니다.
+
+### 자세 판정 (점구름) 과 기준값 맞추기
+
+위에서 내려다본 컵 마스크의 점구름으로 판정합니다 (`point_cloud.classify_state`).
+
+| 판정 | 근거 | 기준값 (`point_cloud.py` 맨 위) |
+|---|---|---|
+| `lying` | 모양이 사다리꼴: 주축 양 끝 폭 차이 (종이컵은 입구가 바닥보다 넓다). 넓은 쪽이 입구 | `LYING_TAPER_MM` (8) |
+| `upright` | 가운데가 패였거나(입구 안쪽) 가운데 깊이가 거의 안 잡힘 | `HOLLOW_MM` (15), `MIN_INNER_VALID` (0.3) |
+| `inverted` | 그 외 (막힌 바닥이 가장 높고 평평) | |
+
+응답 `message` 에 잰 값이 찍힙니다 (예: `blue inverted (0.91) taper 2mm hollow 1mm inner 98%`).
+실물 1단계에서 자세별로 `ros2 service call` 을 몇 번씩 해 보고, 세 자세가 갈리도록 기준값을 맞춥니다.
+
+**주의 (시차)**: 화면 가장자리에 있는 선 컵은 비스듬히 보여 한쪽 옆면이 보이고, 사다리꼴로 잡혀 `lying` 으로 오판할 수 있습니다.
+컵을 `cup_look` 화면 가운데 근처에 두고, 위치를 바꿔 가며 확인하세요.
 
 ### RViz 로 탐지 결과 보기 (Point Cloud)
 
-집는 점은 YOLO 상자 안 깊이로 만든 **컵 점구름**에서 구합니다 (`point_cloud.py`):
-상자 바깥 테두리 높이를 테이블로 보고 그보다 5 mm 높은 점만 컵으로 남겨, 중심(x, y)과 맨 위 높이(z),
-누운 컵은 점구름 주축으로 컵 방향을 계산합니다. 탐지할 때마다 아래 두 토픽이 갱신됩니다.
+집는 점은 YOLO seg 마스크 안 깊이로 만든 **컵 점구름**에서 구합니다 (`point_cloud.py`):
+마스크 바깥 테두리 높이를 테이블로 보고 그보다 5 mm 높은 점만 컵으로 남겨, 중심(x, y)과 맨 위 높이(z),
+누운 컵은 점구름 주축과 넓은 쪽(입구)으로 컵 방향을 계산합니다. 탐지할 때마다 아래 두 토픽이 갱신됩니다.
 
 | 토픽 | 타입 | 내용 |
 |---|---|---|
 | `/vision/cup_cloud` | `sensor_msgs/PointCloud2` | 컵으로 남긴 점 (`base_link` 기준) |
 | `/vision/cup_pick` | `geometry_msgs/PoseStamped` | 집는 점과 그리퍼 yaw (화살표) |
 
-bringup 이 띄운 RViz 에서 Fixed Frame 을 `base_link` 로 두고 Add → By topic 으로 두 토픽을 추가한 뒤
-`ros2 service call /vision/detect_cup cafe_interfaces/srv/DetectCup` 를 부르면 보입니다.
+`cafe_bringup` 이 띄우는 RViz 설정(`cafe.rviz`)에 두 토픽이 이미 들어 있습니다 (Fixed Frame `base_link`).
+`ros2 service call /vision/detect_cup cafe_interfaces/srv/DetectCup "{color: blue}"` 를 부르면 보입니다.
 시뮬레이션의 mock 모드는 카메라가 없어 발행하지 않습니다 (`REAL_CAMERA=1` 또는 실제 모드에서만).
 
 ## 4. 실제 로봇 전 꼭 확인할 것

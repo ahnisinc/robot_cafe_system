@@ -5,6 +5,11 @@
 - 구현 계획: `docs/superpowers/plans/2026-11-20-cup-vision.md`
 - 상태: pytest 112개 통과, 시뮬레이터에서 컵 상태 3종 주문·일시정지·강제 정지 확인 (탐지는 mock). YOLO 모델(`cup_pose.pt`)은 아직 없음. **실제 로봇·카메라에서는 아직 실행하지 않음.**
 
+> **2026-12-09 변경**: 탐지가 "YOLO pose(자세 3클래스 + 키포인트)" 에서 **"YOLO seg(컵 색 3클래스) + 점구름 자세 판정"** 으로 바뀌었고,
+> 주문 메뉴의 색 컵만 집습니다 (`DetectCup` 요청에 `color`). 로봇 bringup 은 `cafe_bringup`(M0609 + RG2 + 브라켓 + D435i) 입니다.
+> 자세한 내용: `docs/superpowers/specs/2026-12-09-cup-color-seg-design.md`, `2026-12-09-sim-d435i-bracket-design.md`, `cobot1_ws/src/cafe_vision/README.md`.
+> 아래 4.1 의 키포인트·`top_depth` 설명은 이전 방식입니다.
+
 ---
 
 ## 1. 무엇을 만들었나

@@ -11,6 +11,7 @@ LYING_TAPER_MM = 8.0
 HOLLOW_MM = 15.0
 INNER_RATIO = 0.4
 MIN_INNER_VALID = 0.3
+MAX_LYING_HEIGHT_MM = 85.0  # 누운 컵은 입구 지름보다 높을 수 없다 (선 컵·더미는 약 90 mm 이상)
 
 
 def _to_base(u, v, z, K, T_base_cam):
@@ -93,7 +94,7 @@ def inner_profile(depth_mm, mask, K, T_base_cam, inner=INNER_RATIO):
     return ratio, (float(np.median(points[:, 2])) if len(points) else None)
 
 
-def classify_state(cup, top_z, inner, taper_mm=LYING_TAPER_MM, hollow_mm=HOLLOW_MM):
+def classify_state(cup, top_z, inner, table_z=0.0, taper_mm=LYING_TAPER_MM, hollow_mm=HOLLOW_MM):
     """컵 점구름 → (state, 누운 컵이면 입구 쪽을 향한 x,y 축 아니면 None, 판정 값 dict).
 
     누움: 위에서 본 모양이 사다리꼴(종이컵은 입구가 바닥보다 넓다). 선 컵은 원이라 양 끝 폭이 같다.
@@ -102,9 +103,10 @@ def classify_state(cup, top_z, inner, taper_mm=LYING_TAPER_MM, hollow_mm=HOLLOW_
 
     axis = principal_axis_xy(cup)
     w_plus, w_minus = end_widths(cup, axis)
-    features = {"taper": abs(w_plus - w_minus)}
+    features = {"taper": abs(w_plus - w_minus), "height": top_z - table_z}
 
-    if features["taper"] >= taper_mm:
+    # 화면 가장자리의 선 컵·더미는 비스듬히 보여 사다리꼴처럼 잡히므로 높이로 한 번 더 거른다
+    if features["taper"] >= taper_mm and features["height"] < MAX_LYING_HEIGHT_MM:
         return "lying", (axis if w_plus > w_minus else -axis), features
 
     valid, inner_z = inner

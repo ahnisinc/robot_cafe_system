@@ -25,7 +25,7 @@ class Result:
 
 def detector(result):
     d = YoloCupDetector.__new__(YoloCupDetector)
-    d.model = lambda image, verbose=False: [result]
+    d.model = lambda image, **kwargs: [result]
     return d
 
 
@@ -45,3 +45,26 @@ def test_no_masks_means_no_candidates():
 
 def test_colors_order():
     assert COLORS == ("yellow", "blue", "red")
+
+
+def test_nms_is_class_agnostic():
+    seen = {}
+    d = YoloCupDetector.__new__(YoloCupDetector)
+
+    def model(image, **kwargs):
+        seen.update(kwargs)
+        return [Result([], [], None)]
+
+    d.model = model
+    d.detect(np.zeros((10, 10, 3), np.uint8))
+    assert seen.get("agnostic_nms") is True
+
+
+def test_model_must_be_seg_with_color_classes():
+    from cafe_vision.detector import check_model
+
+    good = type("M", (), {"task": "segment", "names": {0: "yellow", 1: "blue", 2: "red"}})()
+    check_model(good)
+    for bad in ({"task": "pose", "names": good.names}, {"task": "segment", "names": {0: "upright", 1: "inverted", 2: "lying"}}):
+        with pytest.raises(RuntimeError):
+            check_model(type("M", (), bad)())

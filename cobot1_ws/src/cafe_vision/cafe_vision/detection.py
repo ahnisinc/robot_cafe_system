@@ -33,7 +33,16 @@ NO_CLOUD = np.empty((0, 3))
 def pick_candidate(candidates, color, threshold):
     """요청 색(빈 값 = 아무 색)이고 신뢰도가 threshold 이상인 후보 중 가장 높은 것. 없으면 None."""
 
-    return choose_best([c for c in candidates if not color or c["color"] == color], threshold)
+    return choose_best(
+        [c for c in candidates if (not color or c["color"] == color) and not _touches_edge(c.get("mask"))],
+        threshold,
+    )
+
+
+def _touches_edge(mask):
+    """영상 가장자리에서 잘린 컵은 모양·위치가 틀리므로 쓰지 않는다."""
+
+    return mask is not None and bool(mask[[0, -1]].any() or mask[:, [0, -1]].any())
 
 
 def build_response(candidate, depth_mm, K, T_base_cam):
@@ -56,7 +65,7 @@ def build_response(candidate, depth_mm, K, T_base_cam):
         return not_found("컵 점구름이 부족합니다"), NO_CLOUD
 
     top_z = float(np.percentile(cup[:, 2], 95))
-    state, axis, features = classify_state(cup, top_z, inner_profile(depth_mm, mask, K, T_base_cam))
+    state, axis, features = classify_state(cup, top_z, inner_profile(depth_mm, mask, K, T_base_cam), table_z)
 
     center = np.array([cup[:, 0].mean(), cup[:, 1].mean(), top_z])
     rim = bottom = center
@@ -66,7 +75,7 @@ def build_response(candidate, depth_mm, K, T_base_cam):
 
     position, yaw, rim_direction = pick_target(state, center, rim, bottom)
 
-    detail = f"taper {features['taper']:.0f}mm"
+    detail = f"height {features['height']:.0f}mm taper {features['taper']:.0f}mm"
     if features.get("hollow") is not None:
         detail += f" hollow {features['hollow']:.0f}mm"
     if "valid" in features:

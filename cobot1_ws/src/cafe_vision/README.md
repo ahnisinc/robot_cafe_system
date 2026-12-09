@@ -101,7 +101,7 @@ TF 프레임 이름이 다르면 `-p base_frame:=... -p flange_frame:=...` 로 �
 
 | 판정 | 근거 | 기준값 (`point_cloud.py` 맨 위) |
 |---|---|---|
-| `lying` | 모양이 사다리꼴: 주축 양 끝 폭 차이 (종이컵은 입구가 바닥보다 넓다). 넓은 쪽이 입구 | `LYING_TAPER_MM` (8) |
+| `lying` | 모양이 사다리꼴(주축 양 끝 폭 차이, 넓은 쪽이 입구)이고 높이가 낮음(누운 컵은 입구 지름보다 높을 수 없음) | `LYING_TAPER_MM` (8), `MAX_LYING_HEIGHT_MM` (85) |
 | `upright` | 가운데가 패였거나(입구 안쪽) 가운데 깊이가 거의 안 잡힘 | `HOLLOW_MM` (15), `MIN_INNER_VALID` (0.3) |
 | `inverted` | 그 외 (막힌 바닥이 가장 높고 평평) | |
 

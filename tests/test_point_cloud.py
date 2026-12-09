@@ -148,3 +148,12 @@ def test_standing_upright_when_inside_has_no_depth():
     cv2.circle(d, (320, 240), 40, 900, -1)
     cv2.circle(d, (320, 240), 30, 0, -1)
     assert state_of(d, circle_mask((320, 240), 40))[0] == "upright"
+
+
+def test_tall_tapered_stack_is_not_lying():
+    """비스듬히 보여 사다리꼴로 잡힌 컵 더미: 누운 컵은 입구 지름(약 80 mm)보다 높을 수 없다."""
+    xs = np.linspace(-45, 45, 60)
+    pts = [[x, y, 120.0] for x in xs for y in np.linspace(-(27 + 0.15 * (x + 45)), 27 + 0.15 * (x + 45), 20)]
+    cup = np.array(pts)
+    state, axis, features = classify_state(cup, 120.0, (1.0, 120.0), table_z=0.0)
+    assert state == "inverted" and axis is None and features["taper"] >= 8

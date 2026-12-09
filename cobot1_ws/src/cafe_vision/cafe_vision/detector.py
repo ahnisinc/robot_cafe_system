@@ -6,6 +6,17 @@ import numpy as np
 COLORS = ("yellow", "blue", "red")
 
 
+def check_model(model):
+    """seg 모델이고 클래스가 COLORS 순서와 같아야 한다 (예전 pose 모델 등을 시작할 때 거른다)."""
+
+    names = tuple(model.names[i] for i in sorted(model.names))
+    if model.task != "segment" or names != COLORS:
+        raise RuntimeError(
+            f"cup 모델은 seg 이고 클래스가 {COLORS} 여야 합니다 (지금: task={model.task}, names={names}). "
+            "cafe_vision/README.md 3절대로 다시 학습하세요"
+        )
+
+
 class YoloCupDetector:
 
     def __init__(self, model_path):
@@ -13,11 +24,13 @@ class YoloCupDetector:
         from ultralytics import YOLO
 
         self.model = YOLO(model_path)
+        check_model(self.model)
 
     def detect(self, color_bgr):
         """컬러 영상 → 후보 목록 [{color, conf, mask(영상 크기 bool)}]."""
 
-        result = self.model(color_bgr, verbose=False)[0]
+        # 한 컵이 두 색으로 남지 않도록 색(클래스)과 상관없이 겹침 제거
+        result = self.model(color_bgr, verbose=False, agnostic_nms=True)[0]
 
         if result.boxes is None or result.masks is None:
             return []

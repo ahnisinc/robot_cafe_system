@@ -130,3 +130,10 @@ def test_mock_with_other_color_is_not_found():
 
 def test_not_found_has_color_field():
     assert not_found("x")["color"] == ""
+
+
+def test_pick_candidate_skips_masks_cut_by_image_edge():
+    edge = np.zeros((48, 64), bool); edge[0:10, 5:15] = True
+    inside = np.zeros((48, 64), bool); inside[20:30, 20:30] = True
+    cands = [{"color": "blue", "conf": 0.9, "mask": edge}, {"color": "blue", "conf": 0.6, "mask": inside}]
+    assert pick_candidate(cands, "blue", 0.5)["conf"] == 0.6

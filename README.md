@@ -124,6 +124,10 @@ curl -X POST localhost:5000/api/control/start    # IDLE (주문 대기)
 
 브라우저에서 `http://localhost:5000` 접속 후 주문합니다.
 
+**음성 주문**: 메뉴의 `🎤 음성 주문` 을 누르고 5초 안에 "아메리카노 주세요" 처럼 말하면 Whisper 로 인식해 주문합니다.
+저장소 루트 `.env` 에 `OPENAI_API_KEY=...` 를 넣어야 하고(인터넷 필요), 브라우저는 마이크를 localhost(또는 https)에서만 허용하므로
+키오스크는 백엔드를 띄운 PC 에서 `http://localhost:5000` 으로 엽니다.
+
 시뮬레이션에서는 카메라 대신 가짜 탐지 결과를 씁니다 (기본: 뒤집힌 컵). 다른 컵 상태로 해 보려면:
 
 ```bash

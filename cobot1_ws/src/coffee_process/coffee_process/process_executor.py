@@ -55,7 +55,7 @@ class ProcessExecutor:
             if self.picker is None:
                 raise RuntimeError("vision_pick: grasp_file 파라미터가 없어 CupPicker가 없습니다")
 
-            return self.picker.run(self.checkpoint, self.report)
+            return self.picker.run(self.checkpoint, self.report, step.get("cup_color", ""))
 
         if action == "home":
             return self.robot.move_to_pose("home", 30.0, 30.0)

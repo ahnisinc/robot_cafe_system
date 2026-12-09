@@ -59,8 +59,10 @@ class FakeVision:
     def __init__(self, results):
         self.results = list(results)
         self.calls = 0
+        self.colors = []
 
-    def detect_cup(self):
+    def detect_cup(self, color=""):
+        self.colors.append(color)
         result = self.results[min(self.calls, len(self.results) - 1)]
         self.calls += 1
         if isinstance(result, Exception):
@@ -174,3 +176,16 @@ def test_picker_lifts_before_failing_on_empty_grasp():
         CupPicker(robot, FailingCloseIO(), FakeVision([FOUND_INVERTED]), CFG).run(lambda: None, print)
     lift = plan_pick(FOUND_INVERTED, CFG)[4][1]
     assert robot.calls[-1] == ("cartesian", lift)
+
+
+def test_picker_passes_color_to_vision():
+    vision, reports = FakeVision([{**FOUND_INVERTED, "color": "blue"}]), []
+    CupPicker(FakeRobot(), FakeIO(), vision, CFG).run(lambda: None, reports.append, "blue")
+    assert vision.colors == ["blue"]
+    assert reports == ["컵 탐지: blue inverted"]
+
+
+def test_picker_not_found_names_color():
+    vision = FakeVision([{"found": False, "message": "x"}])
+    with pytest.raises(RuntimeError, match="blue 컵을 찾지 못했습니다"):
+        CupPicker(FakeRobot(), FakeIO(), vision, CFG).run(lambda: None, print, "blue")

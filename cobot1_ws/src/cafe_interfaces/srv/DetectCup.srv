@@ -1,6 +1,8 @@
 # 손목 카메라로 컵 하나를 찾아 로봇 base 기준 집는 점을 돌려준다.
+string color            # 찾을 컵 색 (yellow | blue | red), 빈 값 = 아무 색
 ---
 bool found
+string color            # 찾은 컵 색
 string state            # upright | inverted | lying
 float64[3] position     # base 기준 mm, 집는 점
 float64 yaw             # 그리퍼 회전각 deg (lying: 컵 축 방향, [-90, 90))

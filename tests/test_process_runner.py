@@ -395,9 +395,11 @@ class FakePicker:
         self.robot = robot
         self.message = message
         self.runs = 0
+        self.colors = []
 
-    def run(self, checkpoint, report):
+    def run(self, checkpoint, report, color=""):
         self.runs += 1
+        self.colors.append(color)
         checkpoint()
         self.robot.move_to_pose("cup_look", 30.0, 30.0)
         if self.message:
@@ -481,3 +483,22 @@ def test_report_updates_status_message(vision_env):
     runner.execute("ORD-1", "latte")
     runner.join(2)
     assert any(s["message"] == "컵 탐지: lying" for s in statuses)
+
+
+def test_vision_pick_without_color_passes_empty(vision_env):
+    runner, robot, io, picker, _ = vision_env
+    ready(runner)
+    runner.execute("ORD-1", "latte")
+    runner.join(2)
+    assert picker.colors == [""]
+
+
+def test_vision_pick_passes_recipe_color():
+    robot = FakeRobot()
+    picker = FakePicker(robot)
+    step = {"name": "Find Cup", "action": "vision_pick", "cup_color": "red"}
+    runner = ProcessRunner(FakeRecipes([step]), robot, FakeIO(), on_status=lambda s: None, picker=picker)
+    ready(runner)
+    runner.execute("ORD-1", "latte")
+    runner.join(2)
+    assert picker.colors == ["red"]

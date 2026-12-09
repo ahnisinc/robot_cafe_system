@@ -146,16 +146,16 @@ class IOClient:
 class VisionClient:
     """CupPicker의 vision: cafe_vision 노드의 /vision/detect_cup 서비스를 부른다."""
 
-    FIELDS = ("found", "state", "position", "yaw", "rim_direction", "confidence", "message")
+    FIELDS = ("found", "color", "state", "position", "yaw", "rim_direction", "confidence", "message")
 
     def __init__(self, node, cb_group):
 
         self._detect = node.create_client(
             DetectCup, "/vision/detect_cup", callback_group=cb_group)
 
-    def detect_cup(self):
+    def detect_cup(self, color=""):
 
-        result = call_service(self._detect, DetectCup.Request(), 10.0)
+        result = call_service(self._detect, DetectCup.Request(color=color), 10.0)
         response = {name: getattr(result, name) for name in self.FIELDS}
         response["position"] = [float(v) for v in response["position"]]
         return response

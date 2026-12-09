@@ -16,6 +16,7 @@ def not_found(message):
 
     return {
         "found": False,
+        "color": "",
         "state": "",
         "position": [0.0, 0.0, 0.0],
         "yaw": 0.0,
@@ -92,6 +93,15 @@ def decode_compressed_depth(fmt, data):
         raise ValueError(f"지원하지 않는 compressedDepth 형식: '{fmt}' (16UC1 png만 지원)")
 
     return cv2.imdecode(np.frombuffer(bytes(data)[12:], np.uint8), cv2.IMREAD_UNCHANGED)
+
+
+def mock_response(mock, color):
+    """mock 응답. mock 에 color 가 없으면 어떤 색 요청에도 그 색으로 답하고, 있으면 다른 색 요청엔 못 찾음."""
+
+    if color and mock.get("color") and mock["color"] != color:
+        return not_found(f"mock: {color} 컵 없음 (mock 은 {mock['color']})")
+
+    return {**mock, "color": color or mock.get("color", "")}
 
 
 def load_mock(path):

@@ -55,15 +55,15 @@ class CupPicker:
         self.cfg = cfg
         self.retries = retries
 
-    def run(self, checkpoint, report):
+    def run(self, checkpoint, report, color=""):
 
         velocity, acceleration = self.cfg["velocity"], self.cfg["acceleration"]
 
         checkpoint()
         self.robot.move_to_pose("cup_look", velocity, acceleration)
 
-        detection = self._detect(checkpoint)
-        report(f"컵 탐지: {detection['state']}")
+        detection = self._detect(checkpoint, color)
+        report(" ".join(w for w in ("컵 탐지:", detection.get("color") or color, detection["state"]) if w))
 
         plan = plan_pick(detection, self.cfg)
 
@@ -84,14 +84,14 @@ class CupPicker:
                     self.robot.move_cartesian(plan[index + 1][1], velocity, acceleration)
                 raise
 
-    def _detect(self, checkpoint):
+    def _detect(self, checkpoint, color):
 
         last = ""
 
         for _ in range(self.retries):
             checkpoint()
             try:
-                result = self.vision.detect_cup()
+                result = self.vision.detect_cup(color)
             except Exception as exc:
                 last = str(exc)
                 continue
@@ -100,4 +100,4 @@ class CupPicker:
                 return result
             last = result["message"]
 
-        raise RuntimeError(f"컵을 찾지 못했습니다: {last}")
+        raise RuntimeError(f"{color + ' ' if color else ''}컵을 찾지 못했습니다: {last}")

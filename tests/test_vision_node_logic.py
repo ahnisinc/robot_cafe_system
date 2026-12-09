@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 import yaml
 
-from cafe_vision.detection import build_response, load_mock
+from cafe_vision.detection import build_response, load_mock, mock_response, not_found
 from test_point_cloud import K, LOOK_DOWN, table
 
 
@@ -92,3 +92,20 @@ def test_decode_compressed_depth_png_roundtrip():
 
     with pytest.raises(ValueError):
         decode_compressed_depth("16UC1; compressedDepth rvl", data)
+
+
+def test_mock_without_color_answers_any():
+    mock = load_mock("config/robot/virtual/mock/inverted.yaml")
+    r = mock_response(mock, "red")
+    assert r["found"] and r["color"] == "red" and r["state"] == "inverted"
+
+
+def test_mock_with_other_color_is_not_found():
+    mock = {**load_mock("config/robot/virtual/mock/inverted.yaml"), "color": "blue"}
+    assert mock_response(mock, "blue")["found"]
+    r = mock_response(mock, "red")
+    assert not r["found"] and "red" in r["message"]
+
+
+def test_not_found_has_color_field():
+    assert not_found("x")["color"] == ""

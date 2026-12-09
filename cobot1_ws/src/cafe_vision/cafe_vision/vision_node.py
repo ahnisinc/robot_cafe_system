@@ -16,7 +16,7 @@ from rclpy.time import Time
 
 from cafe_interfaces.srv import DetectCup
 
-from .detection import build_response, decode_compressed_depth, load_mock, not_found
+from .detection import build_response, decode_compressed_depth, load_mock, mock_response, not_found
 from .geometry import choose_best, tf_to_matrix
 
 FRAME_TIMEOUT = 1.0
@@ -102,7 +102,10 @@ class VisionNode(Node):
 
     def cb_detect(self, request, response):
 
-        result = self.mock if self.mock is not None else self._detect()
+        if self.mock is not None:
+            result = mock_response(self.mock, request.color)
+        else:
+            result = self._detect(request.color)
 
         for key, value in result.items():
             setattr(response, key, value)
@@ -110,7 +113,7 @@ class VisionNode(Node):
         self.get_logger().info(f"detect_cup: {result['message']}")
         return response
 
-    def _detect(self):
+    def _detect(self, color=""):
 
         requested = time.monotonic()
         while self.color_time <= requested:

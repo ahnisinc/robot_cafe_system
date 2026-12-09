@@ -6,3 +6,5 @@ requests
 python-socketio
 eventlet
 pytest
+openai
+python-dotenv

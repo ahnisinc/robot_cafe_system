@@ -34,6 +34,8 @@ wait_log() {
 # 카메라를 쓰면 손목 RealSense 까지 띄우는 bringup_camera 사용 (camera:=true 는 가상 모드에서도 카메라를 띄움).
 BRINGUP=(bringup.launch.py)
 [ "$CAMERA" = 1 ] && BRINGUP=(bringup_camera.launch.py camera:=true)
+GRIP_TOPIC=/dsr01/gripper_joint_states
+[ "$CAMERA" = 1 ] && GRIP_TOPIC=/gripper_joint_states
 
 echo "[1/7] 로봇 bringup ($MODE ${ROBOT_HOST:-127.0.0.1}, camera=$CAMERA)"
 ros2 launch m0609_rg2_bringup "${BRINGUP[@]}" mode:="$MODE" host:="${ROBOT_HOST:-127.0.0.1}" > "$LOG/bringup.log" 2>&1 &
@@ -48,7 +50,8 @@ echo "[4/7] coffee_process"
 ros2 run coffee_process coffee_process_node --ros-args \
     -p recipe_dir:="$ROOT/cobot1_ws/src/coffee_process/config/recipes" \
     -p io_file:="$ROOT/config/robot/$MODE/io.yaml" \
-    -p grasp_file:="$ROOT/config/robot/$MODE/cup_grasp.yaml" > "$LOG/coffee.log" 2>&1 &
+    -p grasp_file:="$ROOT/config/robot/$MODE/cup_grasp.yaml" \
+    -p gripper_state_topic:="$GRIP_TOPIC" > "$LOG/coffee.log" 2>&1 &
 if [ "$CAMERA" = 1 ]; then
     echo "[5/7] cafe_vision (YOLO + RealSense)"
     ros2 run cafe_vision vision_node --ros-args \

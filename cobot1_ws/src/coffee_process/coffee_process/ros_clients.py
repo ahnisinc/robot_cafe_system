@@ -2,7 +2,10 @@ import threading
 
 from cafe_interfaces.srv import DetectCup, MoveCartesian, MoveNamedPose, SetDigitalOutput, StopProcess
 from onrobot_rg_msgs.srv import SetCommand
+from sensor_msgs.msg import JointState
 from std_srvs.srv import Trigger
+
+from .grip_check import check_grip, wait_settled
 
 
 def call_service(client, request, timeout):
@@ -87,17 +90,31 @@ class RobotClient:
 
 
 class IOClient:
-    """ProcessRunner의 io: DO는 robot_driver, 그리퍼는 OnRobot 서비스로 보낸다."""
+    """ProcessRunner의 io: DO는 robot_driver, 그리퍼는 OnRobot 서비스로 보낸다.
+
+    min_grip_width_mm 가 있으면 닫은 뒤 폭이 그보다 좁을 때(컵 놓침) 예외를 낸다.
+    """
 
     GRIPPER_COMMANDS = {"open": "o", "close": "c"}
+    FINGER_JOINT = "rg2_finger_joint"
 
-    def __init__(self, node, cb_group, channels):
+    def __init__(self, node, cb_group, channels, min_grip_width_mm=None,
+                 state_topic="/gripper_joint_states"):
 
         self.channels = channels
+        self.min_grip_width_mm = min_grip_width_mm
+        self._logger = node.get_logger()
+        self._finger = None
         self._output = node.create_client(
             SetDigitalOutput, "/robot_driver/set_digital_output", callback_group=cb_group)
         self._gripper = node.create_client(
             SetCommand, "/onrobot/sendCommand", callback_group=cb_group)
+        node.create_subscription(JointState, state_topic, self._cb_finger, 10)
+
+    def _cb_finger(self, msg):
+
+        if self.FINGER_JOINT in msg.name:
+            self._finger = msg.position[msg.name.index(self.FINGER_JOINT)]
 
     def set_output(self, name, value):
 
@@ -117,6 +134,12 @@ class IOClient:
 
         if not result.success:
             raise RuntimeError(f"gripper {command} failed: {result.message}")
+
+        finger = wait_settled(lambda: self._finger)
+
+        if command == "close" and self.min_grip_width_mm:
+            width = check_grip(finger, self.min_grip_width_mm)
+            self._logger.info(f"그리퍼 닫힘: 폭 {width:.1f} mm")
 
 
 class VisionClient:

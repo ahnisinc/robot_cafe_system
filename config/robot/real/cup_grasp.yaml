@@ -3,6 +3,7 @@
 # 모든 위치는 활성 TCP = 그리퍼 손가락 끝 중심 기준 (cafe_vision/README.md 4절).
 station_position: [0.0, 0.0, 0.0]   # 바로 세워 내려놓는 자리. poses.yaml 의 cup_pick 과 같은 자리로 티칭
 approach_height: 100.0                    # 집기/놓기 전에 위에서 대기하는 높이
+min_grip_width_mm: 15.0
 velocity: 30.0
 acceleration: 30.0
 

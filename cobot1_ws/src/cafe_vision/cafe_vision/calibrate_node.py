@@ -119,6 +119,8 @@ class CalibrateNode(Node):
 
         print(f"결과 X(link_6→camera) 위치 mm: {np.round(X[:3, 3], 2)}")
         print(f"검증: 보드 위치 편차 {spread_mm:.2f} mm, 회전 편차 {spread_deg:.2f} deg")
+        origin = np.mean([(F @ X @ B)[:3, 3] for F, B in zip(self.flanges, self.boards)], axis=0)
+        print(f"보드 원점(첫 내부 코너) base 좌표 mm: {[round(float(v), 1) for v in origin]}  ← 펜던트로 TCP를 대고 비교")
         if spread_mm > self.p["max_spread_mm"]:
             print(f"경고: 편차가 기준({self.p['max_spread_mm']} mm)보다 큽니다. 샘플을 다시 찍는 것을 권장합니다.")
 

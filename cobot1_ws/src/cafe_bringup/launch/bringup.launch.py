@@ -139,7 +139,7 @@ def generate_launch_description():
         package="realsense2_camera", executable="realsense2_camera_node", namespace="/", name="camera",
         parameters=[{
             "enable_color": True, "enable_depth": True,
-            "depth_module.depth_profile": "848x480x30", "rgb_camera.color_profile": "1280x720x30",
+            "depth_module.depth_profile": "848x480x30", "rgb_camera.color_profile": "640x480x30",
             "align_depth.enable": True, "enable_rgbd": True, "enable_sync": True,
             "pointcloud.enable": True, "pointcloud.stream_filter": 2,
             "enable_accel": False, "enable_gyro": False, "initial_reset": True,

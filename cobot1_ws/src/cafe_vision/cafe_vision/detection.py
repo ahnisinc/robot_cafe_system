@@ -9,7 +9,7 @@ import numpy as np
 import yaml
 
 from .geometry import choose_best, pick_target
-from .point_cloud import classify_state, cup_points, inner_profile, mask_points, table_height
+from .point_cloud import LYING_TAPER_MM, classify_state, cup_points, inner_profile, mask_points, rim_axis, table_height
 
 
 def not_found(message):
@@ -65,7 +65,16 @@ def build_response(candidate, depth_mm, K, T_base_cam):
         return not_found("컵 점구름이 부족합니다"), NO_CLOUD
 
     top_z = float(np.percentile(cup[:, 2], 95))
-    state, axis, features = classify_state(cup, top_z, inner_profile(depth_mm, mask, K, T_base_cam), table_z)
+    cloud_state, axis, features = classify_state(cup, top_z, inner_profile(depth_mm, mask, K, T_base_cam), table_z)
+
+    # 자세는 모델(겉모습으로 학습)이 정한다. 점구름 판정은 모델이 자세를 주지 않을 때만 쓰고, 로그에 남긴다.
+    state = candidate.get("pose") or cloud_state
+    if state == "lying":
+        axis, taper = rim_axis(cup)
+        if taper < LYING_TAPER_MM:
+            return not_found(f"누운 컵 입구 방향을 확신할 수 없습니다 (양 끝 폭 차이 {taper:.0f}mm)"), NO_CLOUD
+    else:
+        axis = None
 
     center = np.array([cup[:, 0].mean(), cup[:, 1].mean(), top_z])
     rim = bottom = center
@@ -75,7 +84,7 @@ def build_response(candidate, depth_mm, K, T_base_cam):
 
     position, yaw, rim_direction = pick_target(state, center, rim, bottom)
 
-    detail = f"height {features['height']:.0f}mm taper {features['taper']:.0f}mm"
+    detail = f"cloud {cloud_state} height {features['height']:.0f}mm taper {features['taper']:.0f}mm"
     if features.get("hollow") is not None:
         detail += f" hollow {features['hollow']:.0f}mm"
     if "valid" in features:

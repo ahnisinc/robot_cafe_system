@@ -1,19 +1,34 @@
-"""YOLO seg 모델로 컵 후보(색 + 마스크)를 찾는다. ultralytics 는 이 파일에서만 쓴다."""
+"""YOLO11n-seg 로 컵 후보(색 + 자세 + 마스크)를 찾는다. ultralytics 는 이 파일에서만 쓴다.
 
-import cv2
+모델 규격: 클래스 9개 = 색(red, green, blue) × 자세(upright, fallen, inverted), 학습 영상 640×480.
+fallen 은 이 프로젝트의 lying 과 같다.
+"""
+
 import numpy as np
 
-COLORS = ("yellow", "blue", "red")
+COLORS = ("red", "green", "blue")
+MODEL_POSES = ("upright", "fallen", "inverted")
+CLASS_NAMES = tuple(f"{color}_{pose}" for color in COLORS for pose in MODEL_POSES)
+POSE_NAMES = {"upright": "upright", "fallen": "lying", "inverted": "inverted"}
+
+PREDICT_ARGS = {
+    "imgsz": 640,
+    "conf": 0.25,
+    "iou": 0.70,
+    "retina_masks": True,
+    "agnostic_nms": True,
+    "verbose": False,
+}
 
 
 def check_model(model):
-    """seg 모델이고 클래스가 COLORS 순서와 같아야 한다 (예전 pose 모델 등을 시작할 때 거른다)."""
+    """seg 모델이고 클래스가 CLASS_NAMES 순서와 같아야 한다 (다른 모델이면 시작할 때 거른다)."""
 
     names = tuple(model.names[i] for i in sorted(model.names))
-    if model.task != "segment" or names != COLORS:
+    if model.task != "segment" or names != CLASS_NAMES:
         raise RuntimeError(
-            f"cup 모델은 seg 이고 클래스가 {COLORS} 여야 합니다 (지금: task={model.task}, names={names}). "
-            "cafe_vision/README.md 3절대로 다시 학습하세요"
+            f"cup 모델은 seg 이고 클래스가 {CLASS_NAMES} 여야 합니다 "
+            f"(지금: task={model.task}, names={names}). cafe_vision/README.md 3절 참고"
         )
 
 
@@ -27,22 +42,23 @@ class YoloCupDetector:
         check_model(self.model)
 
     def detect(self, color_bgr):
-        """컬러 영상 → 후보 목록 [{color, conf, mask(영상 크기 bool)}]."""
+        """컬러 영상(BGR uint8) → 후보 목록 [{color, pose, conf, mask(영상 크기 bool)}]."""
 
-        # 한 컵이 두 색으로 남지 않도록 색(클래스)과 상관없이 겹침 제거
-        result = self.model(color_bgr, verbose=False, agnostic_nms=True)[0]
+        result = self.model(color_bgr, **PREDICT_ARGS)[0]
 
         if result.boxes is None or result.masks is None:
             return []
 
         classes = result.boxes.cls.cpu().numpy().astype(int)
         confs = result.boxes.conf.cpu().numpy()
-        candidates = []
+        masks = result.masks.data.cpu().numpy().astype(bool)
 
-        for cls, conf, polygon in zip(classes, confs, result.masks.xy):
-            mask = np.zeros(color_bgr.shape[:2], np.uint8)
-            if len(polygon):
-                cv2.fillPoly(mask, [np.round(polygon).astype(np.int32)], 1)
-            candidates.append({"color": COLORS[cls], "conf": float(conf), "mask": mask.astype(bool)})
+        if masks.shape[1:] != color_bgr.shape[:2]:
+            raise RuntimeError(f"마스크 해상도 {masks.shape[1:]} 가 영상 {color_bgr.shape[:2]} 와 다릅니다")
+
+        candidates = []
+        for cls, conf, mask in zip(classes, confs, masks):
+            color, pose = CLASS_NAMES[cls].split("_")
+            candidates.append({"color": color, "pose": POSE_NAMES[pose], "conf": float(conf), "mask": mask})
 
         return candidates

@@ -7,8 +7,11 @@ from cafe_vision.detection import build_response, load_mock, mock_response, not_
 from test_point_cloud import K, LOOK_DOWN, table
 
 
-def cand(color, mask, conf=0.9):
-    return {"color": color, "conf": conf, "mask": mask}
+def cand(color, mask, conf=0.9, pose=None):
+    c = {"color": color, "conf": conf, "mask": mask}
+    if pose:
+        c["pose"] = pose
+    return c
 
 
 def circle_mask(center, radius):
@@ -144,3 +147,29 @@ def test_build_response_small_far_cup_has_too_few_points():
     cv2.circle(d, (320, 240), 10, 880, -1)
     r, _ = build_response(cand("blue", circle_mask((320, 240), 10)), d, K, LOOK_DOWN)
     assert not r["found"] and "점구름" in r["message"]
+
+
+def test_model_pose_wins_over_cloud_rule():
+    """모델(겉모습)이 upright 라고 하면 점구름이 평평해 보여도 upright."""
+    d = table()
+    cv2.circle(d, (320, 240), 40, 880, -1)
+    r, _ = build_response(cand("red", circle_mask((320, 240), 40), pose="upright"), d, K, LOOK_DOWN)
+    assert r["found"] and r["state"] == "upright"
+    assert "cloud inverted" in r["message"]
+
+
+def test_model_lying_takes_rim_direction_from_shape():
+    d = table()
+    poly = rotated_trapezoid((320, 240), -30)
+    cv2.fillPoly(d, [poly], 940)
+    r, _ = build_response(cand("green", poly_mask(poly), pose="lying"), d, K, LOOK_DOWN)
+    assert r["state"] == "lying" and r["rim_direction"] == pytest.approx(30, abs=4)
+
+
+def test_model_lying_without_clear_wide_end_is_not_found():
+    """입구 쪽을 모르면 거꾸로 세울 수 있으므로 집지 않는다."""
+    d = table()
+    poly = rotated_trapezoid((320, 240), -30, half_narrow=22, half_wide=22)
+    cv2.fillPoly(d, [poly], 940)
+    r, _ = build_response(cand("green", poly_mask(poly), pose="lying"), d, K, LOOK_DOWN)
+    assert not r["found"] and "입구" in r["message"]

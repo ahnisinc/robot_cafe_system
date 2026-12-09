@@ -158,7 +158,7 @@ curl -X POST localhost:5000/api/control/start    # IDLE (주문 대기)
 저장소 루트 `.env` 에 `OPENAI_API_KEY=...` 를 넣어야 하고(인터넷 필요), 브라우저는 마이크를 localhost(또는 https)에서만 허용하므로
 키오스크는 백엔드를 띄운 PC 에서 `http://localhost:5000` 으로 엽니다.
 
-메뉴마다 컵 색이 정해져 있습니다 (레시피 `cup_color`): 아메리카노 **blue**, 라떼 **yellow**, 카푸치노 **red**.
+메뉴마다 컵 색이 정해져 있습니다 (레시피 `cup_color`): 아메리카노 **blue**, 라떼 **green**, 카푸치노 **red**.
 
 시뮬레이션에서는 카메라 대신 가짜 탐지 결과를 씁니다 (기본: 뒤집힌 컵, 어떤 색 요청에도 답함). 다른 컵 상태로 해 보려면:
 

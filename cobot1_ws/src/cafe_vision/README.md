@@ -5,7 +5,7 @@
 
 | 노드 | 역할 |
 |---|---|
-| `vision_node` | `/vision/detect_cup` 서비스. 요청 색(yellow / blue / red)의 컵을 찾아 자세(upright / inverted / lying)와 base 기준 집는 점 |
+| `vision_node` | `/vision/detect_cup` 서비스. 요청 색(red / green / blue)의 컵을 찾아 자세(upright / inverted / lying)와 base 기준 집는 점 |
 | `calibrate_node` | 체커보드 핸드-아이 캘리브레이션 (카메라가 손목에 어떻게 달렸는지) |
 | `capture_node` | 학습용 사진 촬영 |
 
@@ -14,7 +14,7 @@
 | `geometry.py` | 픽셀 → 3D, TF → 행렬, 집는 점 계산 (순수 함수) |
 | `detection.py` | 요청 색 후보 고르기, 후보 → 서비스 응답, mock 응답 |
 | `point_cloud.py` | 마스크 안 깊이 → 컵 점구름, 테이블 높이, 자세 판정 (순수 함수) |
-| `detector.py` | YOLO seg 추론: 색 클래스 + 마스크 (ultralytics 는 여기서만 사용) |
+| `detector.py` | YOLO11n-seg 추론: 색 × 자세 클래스 + 마스크 (ultralytics 는 여기서만 사용) |
 | `hand_eye.py` | 체커보드 포즈, 핸드-아이 계산, 검증 편차 |
 
 실제 로봇에서 쓰기까지의 순서: **설치 → 핸드-아이 캘리브레이션 → 데이터 촬영·라벨링·학습 → 실행**.
@@ -22,12 +22,7 @@
 
 ## 1. 설치
 
-YOLO(ultralytics)는 실제 탐지와 학습에만 필요합니다. numpy 2 가 설치되면 ROS 의 cv_bridge 가 깨지므로 반드시 함께 고정합니다.
-
-```bash
-pip install --break-system-packages --user ultralytics "numpy<2"
-python3 -c "import cv_bridge, numpy; print('ok', numpy.__version__)"   # 1.x 이어야 함
-```
+YOLO(ultralytics)는 실제 탐지에만 필요합니다 (설치는 3절). numpy 2 가 설치되면 ROS 의 cv_bridge 가 깨지므로 반드시 `numpy<2` 로 고정합니다.
 
 카메라 영상은 네트워크 부담을 줄이려고 압축 토픽으로 받습니다 (컬러 `/camera/color/image_raw/compressed`, 깊이 `/camera/aligned_depth_to_color/image_raw/compressedDepth`, png 무손실).
 카메라를 띄우는 PC에 압축 플러그인이 있어야 이 토픽이 생깁니다.
@@ -62,30 +57,30 @@ URDF 의 장착값은 실측값이 아니므로 체커보드로 직접 구합니
 
 TF 프레임 이름이 다르면 `-p base_frame:=... -p flange_frame:=...` 로 바꿉니다 (`ros2 run tf2_ros tf2_echo base_link link_6` 로 확인).
 
-## 3. 데이터 촬영 · 라벨링 · 학습
+## 3. 모델 (팀 학습 YOLO11n-seg)
 
-모델은 **YOLO seg** 이고 클래스는 컵 **색** 3개입니다: `0 yellow`, `1 blue`, `2 red` (`training/cup.yaml`).
-메뉴마다 컵 색이 정해져 있고(레시피 `cup_color`: 아메리카노 blue, 라떼 yellow, 카푸치노 red), 주문한 메뉴의 색 컵만 집습니다.
-컵이 어떤 자세인지는 모델이 아니라 **점구름 모양**으로 판정하므로 라벨하지 않습니다 (아래 "자세 판정").
+팀에서 학습한 **YOLO11n-seg** 모델을 씁니다. 규격: [docs/CUP_MODEL_SPEC.md](../../../docs/CUP_MODEL_SPEC.md).
 
-1. **촬영**: 실제 탐지와 같은 `cup_look` 자세(위에서 내려다봄)로 로봇을 옮긴 뒤
+- 클래스 9개 = 색 × 자세: `red / green / blue` × `upright / fallen / inverted` (순서는 `training/cup.yaml`, `detector.CLASS_NAMES`).
+  `fallen` 은 이 프로젝트의 `lying` 과 같습니다.
+- 메뉴마다 컵 색이 정해져 있고(레시피 `cup_color`: 아메리카노 blue, 라떼 green, 카푸치노 red), 주문한 메뉴의 색 컵만 집습니다.
+- 학습 영상은 640×480 이라 카메라 컬러도 640×480 으로 받습니다 (`cafe_bringup` launch).
+- 추론 설정은 규격서와 같습니다: `imgsz=640, conf=0.25, iou=0.70, retina_masks=True, agnostic_nms=True` (`detector.PREDICT_ARGS`).
+- 모델 파일은 `models/cup_pose.pt` 에 둡니다 (실행 스크립트가 이 이름을 찾음, git 에는 올리지 않음).
+  다른 클래스 구성의 모델이면 vision_node 가 시작할 때 거부합니다.
+- ultralytics 는 AGPL-3.0 입니다.
 
-   ```bash
-   ros2 run cafe_vision capture_node      # s: 저장, q: 종료 → ~/cafe_vision_dataset/raw/
-   ```
-   - 색별로 100장 이상. 자세(뒤집힌 더미 1–10개, 누운 컵 여러 방향, 바로 선 컵)를 섞어야 마스크가 자세와 상관없이 잘 나옵니다.
-   - 시연장 조명에서도 찍습니다 (색이 조명에 따라 달라 보임). 여러 색 컵이 함께 보이는 사진도 넣습니다.
-2. **라벨링**: [CVAT](https://www.cvat.ai/) 등에서 컵마다 **외곽선(다각형)** 과 색 클래스만 답니다.
-   - 뒤집힌 컵 더미는 위에서 보이는 맨 위 컵의 외곽선 하나로 답니다.
-   - "Ultralytics YOLO Segmentation" 형식으로 내보내 `~/cafe_vision_dataset/images/{train,val}`, `labels/{train,val}` 로 둡니다 (val 은 약 20%).
-3. **학습** (RTX 3060 6GB 기준 yolov8n-seg 권장)
+설치 (규격서의 `opencv-python` 은 ROS 의 OpenCV·cv_bridge 와 충돌하므로 설치하지 않습니다):
 
-   ```bash
-   yolo segment train data=cobot1_ws/src/cafe_vision/training/cup.yaml model=yolov8n-seg.pt imgsz=640 epochs=100
-   cp runs/segment/train/weights/best.pt cobot1_ws/src/cafe_vision/models/cup_pose.pt
-   ```
-   파일 이름은 실행 스크립트가 찾는 `cup_pose.pt` 그대로 둡니다. 가중치 파일(`*.pt`)은 git 에 올리지 않습니다.
-4. **탐지 확인** (로봇을 움직이지 않음)
+```bash
+pip install --break-system-packages --user "ultralytics==8.4.40" "numpy<2"
+python3 -c "import cv_bridge, numpy, ultralytics; print('ok', numpy.__version__)"   # numpy 1.x
+```
+
+다시 학습할 때: `cup_look` 자세(위에서 내려다봄)에서 `ros2 run cafe_vision capture_node` 로 640×480 사진을 모으고,
+컵마다 외곽선 + 색×자세 클래스를 라벨링해 `yolo segment train data=cobot1_ws/src/cafe_vision/training/cup.yaml model=yolo11n-seg.pt imgsz=640` 로 학습합니다.
+
+**탐지 확인** (로봇을 움직이지 않음)
 
    ```bash
    ros2 run cafe_vision vision_node --ros-args \
@@ -95,9 +90,12 @@ TF 프레임 이름이 다르면 `-p base_frame:=... -p flange_frame:=...` 로 �
    ```
    출력된 `position` 을 자로 잰 실제 컵 위치와, `state` 를 실제 자세와 비교합니다.
 
-### 자세 판정 (점구름) 과 기준값 맞추기
+### 자세와 점구름
 
-위에서 내려다본 컵 마스크의 점구름으로 판정합니다 (`point_cloud.classify_state`).
+**자세는 모델이 정합니다** (겉모습으로 학습). 점구름은 집는 점(중심, 맨 위 높이)과 누운 컵의 축·입구 쪽(넓은 쪽)에 쓰고,
+누운 컵인데 양 끝 폭 차이가 `LYING_TAPER_MM` 보다 작아 입구 쪽을 모르면 집지 않습니다 (거꾸로 세울 수 있음).
+아래 점구름 판정(`point_cloud.classify_state`)은 모델이 자세를 주지 않을 때만 쓰고, 응답 `message` 에 `cloud <자세>` 로 함께 찍힙니다.
+모델과 점구름 판정이 자주 다르면 둘 중 어느 쪽이 맞는지 실물로 확인하세요.
 
 | 판정 | 근거 | 기준값 (`point_cloud.py` 맨 위) |
 |---|---|---|

@@ -55,6 +55,8 @@ URDF 의 장착값은 실측값이 아니므로 체커보드로 직접 구합니
    - 원본 샘플(영상, 행렬)은 `log/calibration/<날짜>/` 에 남습니다.
 5. **확인**: 실제 로봇 시험 0단계로, 비전으로 계산한 보드 코너 위치 50 mm 위로 로봇을 보내 눈으로 맞는지 확인합니다.
 
+이전 실습 캘리브레이션 결과(OpenCV, TCP 기준 4×4, mm)는 `calibration/T_gripper2camera.npy` 에 참고용으로 있습니다. 이 노드의 결과(link_6 기준)와 기준점이 달라 그대로 쓰지 않습니다.
+
 TF 프레임 이름이 다르면 `-p base_frame:=... -p flange_frame:=...` 로 바꿉니다 (`ros2 run tf2_ros tf2_echo base_link link_6` 로 확인).
 
 ## 3. 모델 (팀 학습 YOLO11n-seg)

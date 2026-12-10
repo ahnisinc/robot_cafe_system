@@ -1,7 +1,7 @@
 # Replace after actual M0609 controller setup.
 
 tcp:
-  name: TODO_REAL_TCP
+  name: GripperDA_v1
 
 tool:
-  name: TODO_REAL_TOOL
+  name: Tool Weight

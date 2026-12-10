@@ -31,3 +31,6 @@ cobot1_ws/src/cafe_vision/models/*.pt
 
 # 외부 의존 패키지 (scripts/setup_deps.sh 가 받음, 각 저장소 라이선스)
 cobot1_ws/src/external/
+
+# 학습 가중치는 어디에 두든 올리지 않는다
+*.pt

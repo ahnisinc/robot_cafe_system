@@ -66,7 +66,7 @@ TF 프레임 이름이 다르면 `-p base_frame:=... -p flange_frame:=...` 로 �
 - 메뉴마다 컵 색이 정해져 있고(레시피 `cup_color`: 아메리카노 blue, 라떼 green, 카푸치노 red), 주문한 메뉴의 색 컵만 집습니다.
 - 학습 영상은 640×480 이라 카메라 컬러도 640×480 으로 받습니다 (`cafe_bringup` launch).
 - 추론 설정은 규격서와 같습니다: `imgsz=640, conf=0.25, iou=0.70, retina_masks=True, agnostic_nms=True` (`detector.PREDICT_ARGS`).
-- 모델 파일은 `models/cup_pose.pt` 에 둡니다 (실행 스크립트가 이 이름을 찾음, git 에는 올리지 않음).
+- 모델 파일은 `models/cup_pose.pt` 입니다 (실행 스크립트가 이 이름을 찾음, 팀 학습 v2 모델을 저장소에 포함). 다시 학습하면 이 파일을 바꿉니다.
   다른 클래스 구성의 모델이면 vision_node 가 시작할 때 거부합니다.
 - ultralytics 는 AGPL-3.0 입니다.
 

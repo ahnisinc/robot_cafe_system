@@ -34,3 +34,4 @@ cobot1_ws/src/external/
 
 # 학습 가중치는 어디에 두든 올리지 않는다
 *.pt
+!cobot1_ws/src/cafe_vision/models/cup_pose.pt

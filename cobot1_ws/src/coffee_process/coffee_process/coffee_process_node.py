@@ -13,7 +13,7 @@ from cafe_interfaces.srv import ExecuteRecipe
 from .process_runner import ProcessRunner
 from .recipe_manager import RecipeManager
 from .cup_picker import CupPicker
-from .ros_clients import IOClient, RobotClient, VisionClient
+from .ros_clients import IOClient, ObstacleClient, RobotClient, VisionClient
 
 
 class CoffeeProcessNode(Node):
@@ -43,7 +43,13 @@ class CoffeeProcessNode(Node):
             grasp["min_grip_width_mm"] if grasp else None,
             self.get_parameter("gripper_state_topic").value,
         )
-        picker = CupPicker(robot, io, VisionClient(self, client_group), grasp) if grasp else None
+        picker = (
+            CupPicker(
+                robot, io, VisionClient(self, client_group), grasp,
+                obstacle=ObstacleClient(self, client_group),
+            )
+            if grasp else None
+        )
 
         self.runner = ProcessRunner(
             RecipeManager(recipe_dir),

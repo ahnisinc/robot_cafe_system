@@ -122,11 +122,13 @@ class DoosanAdapter:
         self._require_api()
 
         self._raise_if_stopped()
-        self.dsr.amovej(
+        ret = self.dsr.amovej(
             joints,
             vel=velocity,
             acc=acceleration,
         )
+        if ret is not None and ret != 0:
+            raise RuntimeError(f"amovej failed (ret={ret}, joints={joints})")
         self._wait_motion()
 
     def move_line(
@@ -139,11 +141,13 @@ class DoosanAdapter:
         self._require_api()
 
         self._raise_if_stopped()
-        self.dsr.amovel(
+        ret = self.dsr.amovel(
             pose,
             vel=[velocity, velocity],
             acc=[acceleration, acceleration],
         )
+        if ret is not None and ret != 0:
+            raise RuntimeError(f"amovel failed (ret={ret}, pose={pose})")
         self._wait_motion()
 
     def _raise_if_stopped(self):

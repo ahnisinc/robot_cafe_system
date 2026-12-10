@@ -1,6 +1,6 @@
 # 컵 분할 모델 규격서 · YOLO11n-seg
 
-팀원 예제 코드: [cup_inference_example.py](cup_inference_example.py) (이 저장소에서는 `cafe_vision/detector.py` 가 같은 일을 한다).
+이 저장소에서는 `cafe_vision/detector.py` 가 아래 규격으로 추론한다.
 
 다른 Python 프로젝트에는 학습한 **best.pt**를 복사하면 된다. 아래 예시는 프로젝트 안의 `weights/best.pt`에 두고 실행한다. 추론에는 기존 학습 코드, 데이터셋, data.yaml, ROS 2, RealSense SDK가 필요하지 않다. 신뢰하는 출처에서 받은 체크포인트만 사용한다.
 

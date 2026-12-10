@@ -12,6 +12,8 @@ from cv_bridge import CvBridge
 from rclpy.node import Node
 from sensor_msgs.msg import CompressedImage
 
+from .obstacle import normalize_compressed_topic
+
 
 class CaptureNode(Node):
 
@@ -29,7 +31,8 @@ class CaptureNode(Node):
         self.color = None
         self.saved = 0
 
-        self.create_subscription(CompressedImage, self.get_parameter("color_topic").value, self.cb_color, 10)
+        color_topic = normalize_compressed_topic(self.get_parameter("color_topic").value, "color")
+        self.create_subscription(CompressedImage, color_topic, self.cb_color, 10)
         self.get_logger().info(f"영상 대기 중... (s: 저장, q: 종료, 저장 위치: {self.out_dir})")
 
     def cb_color(self, msg):

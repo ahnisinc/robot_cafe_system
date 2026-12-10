@@ -185,7 +185,7 @@ REAL_CAMERA=1 ./scripts/start_sim.sh
 값이 0 이거나 `TODO` 로 남아 있거나, 캘리브레이션 결과·모델 파일이 없으면 스크립트가 실행을 거부합니다.
 
 ```bash
-ROBOT_HOST=<로봇 IP> ./scripts/start_real.sh   # 설정 검사 → yes 입력 → 실행 (로그: log/real/)
+ROBOT_HOST=192.168.1.100 ./scripts/start_real.sh   # 설정 검사 → yes 입력 → 실행 (로그: log/real/)
 ```
 
 초기화와 주문 방법은 Simulation 과 같습니다. 처음에는 낮은 속도로, 비상정지 버튼을 준비한 상태에서 실행하세요.

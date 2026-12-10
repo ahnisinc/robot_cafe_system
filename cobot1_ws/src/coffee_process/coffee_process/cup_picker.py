@@ -47,13 +47,14 @@ def _add(a, b):
 
 class CupPicker:
 
-    def __init__(self, robot, io, vision, cfg, retries=3):
+    def __init__(self, robot, io, vision, cfg, retries=3, obstacle=None):
 
         self.robot = robot
         self.io = io
         self.vision = vision
         self.cfg = cfg
         self.retries = retries
+        self.obstacle = obstacle
 
     def run(self, checkpoint, report, color=""):
 
@@ -67,9 +68,12 @@ class CupPicker:
 
         plan = plan_pick(detection, self.cfg)
 
+        radius_mm = float(self.cfg.get("obstacle_radius_mm", 35.0))
         for kind, value in plan:
             if kind == "move":
                 self.robot.check_cartesian(value)
+                if self.obstacle is not None:
+                    self.obstacle.check_free(value[:3], radius_mm=radius_mm)
 
         for index, (kind, value) in enumerate(plan):
             checkpoint()

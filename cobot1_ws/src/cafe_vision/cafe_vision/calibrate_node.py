@@ -22,6 +22,7 @@ from tf2_ros import Buffer, TransformListener
 
 from .geometry import tf_to_matrix
 from .hand_eye import board_spread, find_board_pose, save_extrinsics, solve_hand_eye
+from .obstacle import normalize_compressed_topic
 
 
 class CalibrateNode(Node):
@@ -45,6 +46,7 @@ class CalibrateNode(Node):
         for name, default in params.items():
             self.declare_parameter(name, default)
         self.p = {name: self.get_parameter(name).value for name in params}
+        self.p["color_topic"] = normalize_compressed_topic(self.p["color_topic"], "color")
 
         if not self.p["output_file"]:
             raise RuntimeError(

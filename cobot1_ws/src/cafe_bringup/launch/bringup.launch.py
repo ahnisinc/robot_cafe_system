@@ -66,6 +66,12 @@ def generate_launch_description():
         DeclareLaunchArgument("rt_host", default_value="192.168.137.50"),
         DeclareLaunchArgument("camera", default_value="false", choices=["true", "false"],
                               description="RealSense 드라이버 기동 여부 (mode 와 무관)"),
+        DeclareLaunchArgument("pointcloud", default_value="true", choices=["true", "false"],
+                              description="RealSense 점구름(/camera/depth/color/points) 발행 여부"),
+        DeclareLaunchArgument("octomap", default_value="true", choices=["true", "false"],
+                              description="OctoMap 장애물 맵 노드 기동 여부 (camera:=true 일 때 동작)"),
+        DeclareLaunchArgument("gripper_force", default_value="50",
+                              description="RG2 파지 힘 (0.1 N 단위, 50 = 5.0 N, 최대 400)"),
         DeclareLaunchArgument("rviz", default_value="true"),
     ]
 
@@ -117,7 +123,8 @@ def generate_launch_description():
     gripper_real = Node(
         package="onrobot_rg_control", executable="OnRobotRGControllerServer", name="OnRobotRGControllerServer",
         parameters=[{"/onrobot/control": "modbus", "/onrobot/ip": "192.168.1.1", "/onrobot/port": 502,
-                     "/onrobot/changer_addr": 65, "/onrobot/gripper": "rg2", "/onrobot/offset": 5}],
+                     "/onrobot/changer_addr": 65, "/onrobot/gripper": "rg2", "/onrobot/offset": 5,
+                     "/onrobot/force": ParameterValue(LaunchConfiguration("gripper_force"), value_type=int)}],
         remappings=[("/joint_states", "/onrobot_joint_states")],
         condition=IfCondition(is_real), output="screen",
     )
@@ -139,12 +146,34 @@ def generate_launch_description():
         package="realsense2_camera", executable="realsense2_camera_node", namespace="/", name="camera",
         parameters=[{
             "enable_color": True, "enable_depth": True,
-            "depth_module.depth_profile": "848x480x30", "rgb_camera.color_profile": "640x480x30",
-            "align_depth.enable": True, "enable_rgbd": True, "enable_sync": True,
-            "pointcloud.enable": False,  # 비전은 깊이 영상으로 직접 점구름을 만든다 (켜면 CPU 부하로 컬러가 끊김)
+            "depth_module.depth_profile": "640x480x15", "rgb_camera.color_profile": "640x480x15",
+            "align_depth.enable": True, "enable_rgbd": False, "enable_sync": True,
+            "pointcloud.enable": ParameterValue(LaunchConfiguration("pointcloud"), value_type=bool),
+            "pointcloud.stream_filter": 2, "pointcloud.ordered_pc": False,
+            "pointcloud.allow_no_texture_points": False,
             "enable_accel": False, "enable_gyro": False, "initial_reset": True,
         }],
         condition=IfCondition(LaunchConfiguration("camera")), output="screen",
+    )
+
+    use_octomap = PythonExpression([
+        "'", LaunchConfiguration("camera"), "' == 'true' and '", LaunchConfiguration("octomap"), "' == 'true'"
+    ])
+    octomap = Node(
+        package="cafe_octomap", executable="octomap_node", name="cafe_octomap",
+        parameters=[{
+            "resolution": 0.02,
+            "frame_id": "base_link",
+            "sensor_frame": "camera_color_optical_frame",
+            "cloud_topic": "/vision/obstacle_cloud",
+            "excluded_topic": "/vision/excluded_cloud",
+            "max_range": 1.5,
+            "exclude_padding_m": 0.025,
+            "obstacle_min_z": 0.115,
+            "vis_min_z": 0.0,
+            "vis_max_z": 0.5,
+        }],
+        condition=IfCondition(use_octomap), output="screen",
     )
 
     rviz = Node(
@@ -158,5 +187,5 @@ def generate_launch_description():
         control_node, joint_state_broadcaster, start_dsr_controller,
         gripper_virtual, gripper_real, gripper_states,
         joint_state_publisher, robot_state_publisher,
-        realsense, rviz,
+        realsense, octomap, rviz,
     ])

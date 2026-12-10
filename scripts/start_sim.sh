@@ -18,7 +18,7 @@ LOG="$ROOT/log/sim"
 [ "$MODE" = real ] && LOG="$ROOT/log/real"
 mkdir -p "$LOG"
 
-if pgrep -f "ros2_control_node|run_emulator|driver_node|robot_control_node|coffee_process_node|vision_node|rosbridge_websocket|backend.app" > /dev/null; then
+if pgrep -f "ros2_control_node|run_emulator|driver_node|robot_control_node|coffee_process_node|vision_node|octomap_node|rosbridge_websocket|backend.app" > /dev/null; then
     echo "이미 실행 중인 로봇/노드가 있습니다. 먼저 종료하세요."
     exit 1
 fi

@@ -1,5 +1,3 @@
-# Replace after actual M0609 controller setup.
-
 tcp:
   name: GripperDA_v1
 

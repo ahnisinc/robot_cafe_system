@@ -28,23 +28,44 @@ Visualization Manager:
       Topic:
         Value: /camera/color/image_raw
         Reliability Policy: Best Effort
+      Transport Hint: compressed
       Value: true
     - Class: rviz_default_plugins/PointCloud2
       Name: Camera Points
-      Enabled: false
+      Enabled: true
       Topic:
         Value: /camera/depth/color/points
         Reliability Policy: Best Effort
       Color Transformer: RGB8
       Style: Points
       Size (Pixels): 2
+      Value: true
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Obstacle Cloud (YOLO excluded)
+      Enabled: false
+      Topic:
+        Value: /vision/obstacle_cloud
+        Reliability Policy: Reliable
+      Color Transformer: FlatColor
+      Color: 120; 200; 255
+      Style: Points
+      Size (Pixels): 3
       Value: false
+    - Class: rviz_default_plugins/MarkerArray
+      Name: OctoMap Obstacles
+      Enabled: true
+      Topic:
+        Value: /occupied_cells_vis_array
+        Reliability Policy: Reliable
+        Durability Policy: Transient Local
+      Value: true
     - Class: rviz_default_plugins/PointCloud2
       Name: Cup Cloud (vision)
       Enabled: true
       Topic:
         Value: /vision/cup_cloud
         Reliability Policy: Reliable
+        Durability Policy: Transient Local
       Color Transformer: FlatColor
       Color: 255; 170; 0
       Style: Points
@@ -56,6 +77,7 @@ Visualization Manager:
       Topic:
         Value: /vision/cup_pick
         Reliability Policy: Reliable
+        Durability Policy: Transient Local
       Shape: Arrow
       Color: 0; 255; 0
       Shaft Length: 0.06

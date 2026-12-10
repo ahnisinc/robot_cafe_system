@@ -25,6 +25,7 @@ set(srv_files
   "srv/GetDigitalInput.srv"
   "srv/MoveCartesian.srv"
   "srv/DetectCup.srv"
+  "srv/CheckObstacle.srv"
 )
 
 set(action_files

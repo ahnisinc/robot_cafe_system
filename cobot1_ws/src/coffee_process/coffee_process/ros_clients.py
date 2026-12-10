@@ -1,6 +1,6 @@
 import threading
 
-from cafe_interfaces.srv import DetectCup, MoveCartesian, MoveNamedPose, SetDigitalOutput, StopProcess
+from cafe_interfaces.srv import CheckObstacle, DetectCup, MoveCartesian, MoveNamedPose, SetDigitalOutput, StopProcess
 from onrobot_rg_msgs.srv import SetCommand
 from sensor_msgs.msg import JointState
 from std_srvs.srv import Trigger
@@ -159,3 +159,29 @@ class VisionClient:
         response = {name: getattr(result, name) for name in self.FIELDS}
         response["position"] = [float(v) for v in response["position"]]
         return response
+
+
+class ObstacleClient:
+    """cafe_octomap 의 /octomap/check_obstacle 서비스로 경로 장애물을 확인한다.
+
+    시뮬레이션(mock) 등 OctoMap 노드가 떠 있지 않은 환경에서는 검사를 건너뛴다.
+    """
+
+    def __init__(self, node, cb_group):
+
+        self._check = node.create_client(
+            CheckObstacle, "/octomap/check_obstacle", callback_group=cb_group)
+        self._logger = node.get_logger()
+
+    def check_free(self, position_mm, radius_mm=35.0):
+
+        if not self._check.wait_for_service(timeout_sec=0.2):
+            return
+
+        request = CheckObstacle.Request(
+            position=[float(v) for v in position_mm[:3]],
+            radius_mm=float(radius_mm),
+        )
+        result = call_service(self._check, request, 3.0)
+        if result.occupied:
+            raise RuntimeError(f"경로에 OctoMap 장애물이 감지되었습니다: {result.message}")

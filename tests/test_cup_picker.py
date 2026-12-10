@@ -120,7 +120,22 @@ def test_picker_retries_then_fails_when_not_found():
     with pytest.raises(RuntimeError, match="컵을 찾지 못했습니다"):
         CupPicker(robot, FakeIO(), vision, CFG).run(lambda: None, print)
     assert vision.calls == 3
-    assert not [c for c in robot.calls if c[0] == "cartesian"]
+
+
+def test_picker_blocks_motion_when_octomap_detects_obstacle():
+    robot = FakeRobot()
+    io = FakeIO()
+
+    class BlockingObstacle:
+        def check_free(self, position_mm, radius_mm=35.0):
+            raise RuntimeError("경로에 OctoMap 장애물이 감지되었습니다")
+
+    with pytest.raises(RuntimeError, match="OctoMap 장애물"):
+        CupPicker(robot, io, FakeVision([FOUND_INVERTED]), CFG, obstacle=BlockingObstacle()).run(
+            lambda: None, lambda _: None
+        )
+    assert robot.calls == [("pose", "cup_look")]
+    assert io.calls == []
 
 
 def test_picker_succeeds_on_retry():

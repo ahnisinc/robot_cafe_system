@@ -19,7 +19,7 @@ def rg2_width_mm(finger_joint):
     return 2000.0 * (math.cos(finger_joint + _THETA3) * _L3 + _DY + _L1 * math.cos(_THETA1))
 
 
-def wait_settled(read, min_wait=0.5, still=0.2, tol=0.5, timeout=5.0, tick=0.02,
+def wait_settled(read, min_wait=0.5, still=0.2, tol=0.5, timeout=10.0, tick=0.02,
                  clock=time.monotonic, sleep=time.sleep):
     """read() 값(폭 mm)이 still 초 동안 tol 안에서 멈출 때까지 기다려 그 값을 돌려준다.
 

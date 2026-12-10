@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from cafe_vision.detector import CLASS_NAMES, COLORS, YoloCupDetector, check_model
+from cafe_vision.detector import CLASS_NAMES, COLORS, YoloCupDetector, check_model, classify_color_hsv
 
 
 class Array:
@@ -81,3 +81,28 @@ def test_model_must_be_seg_with_nine_classes():
     for bad in ({"task": "detect", "names": good.names}, {"task": "segment", "names": bad_names}):
         with pytest.raises(RuntimeError):
             check_model(type("M", (), bad)())
+
+
+@pytest.mark.parametrize(
+    "bgr, expected",
+    [
+        ((9, 2, 116), "red"),
+        ((10, 20, 180), "red"),
+        ((68, 129, 65), "green"),
+        ((122, 138, 64), "green"),
+        ((166, 69, 0), "blue"),
+    ],
+)
+def test_classify_color_hsv_distinguishes_real_cups(bgr, expected):
+    img = np.zeros((100, 120, 3), np.uint8)
+    mask = square_mask().astype(bool)
+    img[mask] = bgr
+    assert classify_color_hsv(img, mask) == expected
+
+
+def test_hsv_overrides_misclassified_mint_green_cup():
+    img = np.zeros((100, 120, 3), np.uint8)
+    mask = square_mask()
+    img[mask.astype(bool)] = (122, 138, 64)
+    cands = detector(Result([6.0], [0.96], [mask])).detect(img)
+    assert cands[0]["color"] == "green" and cands[0]["pose"] == "upright"

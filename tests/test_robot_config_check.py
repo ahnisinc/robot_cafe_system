@@ -11,8 +11,20 @@ def test_virtual_config_passes():
     assert check(ROOT / "config/robot/virtual") == []
 
 
-def test_untaught_real_config_is_rejected():
-    errors = check(ROOT / "config/robot/real")
+def test_real_config_passes():
+    assert check(ROOT / "config/robot/real") == []
+
+
+def test_untaught_config_is_rejected(tmp_path):
+    (tmp_path / "poses.yaml").write_text(
+        WORKSPACE
+        + "poses:\n  home:\n    joint: [0, 0, 90, 0, 90, 0]\n"
+        + "  cup_pick:\n    joint: [0, 0, 0, 0, 0, 0]\n"
+    )
+    (tmp_path / "io.yaml").write_text("outputs:\n  coffee_start: TODO\ninputs:\n  coffee_ready: TODO\n")
+    (tmp_path / "cup_grasp.yaml").write_text("station_position: [450, 200, 100]\n")
+    (tmp_path / "camera_extrinsics.yaml").write_text("translation_mm: [0, 60, 40]\n")
+    errors = check(tmp_path)
     assert any("cup_pick.joint" in e for e in errors)
     assert any("coffee_start" in e for e in errors)
 
@@ -50,8 +62,15 @@ def test_empty_workspace_range_is_rejected(tmp_path):
     assert any("workspace.z" in e for e in check(tmp_path))
 
 
-def test_untaught_vision_values_in_real_config_are_rejected():
-    errors = check(ROOT / "config/robot/real")
+def test_untaught_vision_values_are_rejected(tmp_path):
+    write_taught(tmp_path)
+    (tmp_path / "poses.yaml").write_text(
+        WORKSPACE
+        + "poses:\n  home:\n    joint: [0, 0, 90, 0, 90, 0]\n"
+        + "  cup_look:\n    joint: [0, 0, 0, 0, 0, 0]\n"
+    )
+    (tmp_path / "cup_grasp.yaml").write_text("station_position: [0, 0, 0]\n")
+    errors = check(tmp_path)
     assert any("station_position" in e for e in errors)
     assert any("cup_look" in e for e in errors)
 

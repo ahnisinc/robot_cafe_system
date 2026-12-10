@@ -1,5 +1,7 @@
 import math
 
+import numpy as np
+
 import pytest
 from scipy.spatial.transform import Rotation
 
@@ -191,12 +193,34 @@ def test_picker_not_found_names_color():
         CupPicker(FakeRobot(), FakeIO(), vision, CFG).run(lambda: None, print, "blue")
 
 
-def test_virtual_side_grasp_closes_fingers_horizontally():
+@pytest.mark.parametrize("mode", ["virtual", "real"])
+def test_side_grasp_closes_fingers_horizontally(mode):
     """RG2 손가락은 플랜지 x 축으로 닫힌다 (URDF). 세워진 컵 옆면 파지: 툴 z 수평 + 손가락(툴 x) 수평."""
     import yaml
-    cfg = yaml.safe_load(open("config/robot/virtual/cup_grasp.yaml"))
+    cfg = yaml.safe_load(open(f"config/robot/{mode}/cup_grasp.yaml"))
     for state in ("upright", "inverted"):
         for key in ("approach_orientation", "carry_orientation"):
             m = Rotation.from_euler("ZYZ", cfg["states"][state][key], degrees=True).as_matrix()
-            assert abs(m[2, 0]) < 1e-6, f"{state}.{key}: 손가락이 수직으로 닫힘"
-            assert abs(m[2, 2]) < 1e-6, f"{state}.{key}: 툴이 수평이 아님"
+            assert abs(m[2, 0]) < 1e-6, f"{mode} {state}.{key}: 손가락이 수직으로 닫힘"
+            assert abs(m[2, 2]) < 1e-6, f"{mode} {state}.{key}: 툴이 수평이 아님"
+
+
+@pytest.mark.parametrize("mode", ["virtual", "real"])
+@pytest.mark.parametrize("yaw", [0.0, 30.0, -60.0, 89.0])
+def test_lying_grasp_wraps_across_cup_and_stands_rim_up(mode, yaw):
+    """누운 컵: 위에서(툴 z 아래) 컵 축에 수직으로 집고, 운반 자세에서 입구 쪽이 위로 온다."""
+    import yaml
+    cfg = yaml.safe_load(open(f"config/robot/{mode}/cup_grasp.yaml"))
+    lying = cfg["states"]["lying"]
+    approach = list(lying["approach_orientation"])
+    approach[0] += yaw
+    grasp = Rotation.from_euler("ZYZ", approach, degrees=True).as_matrix()
+    cup_axis = np.array([np.cos(np.radians(yaw)), np.sin(np.radians(yaw)), 0.0])
+    assert grasp[2, 2] == pytest.approx(-1, abs=1e-6)              # 툴이 아래를 향함
+    assert abs(grasp[:, 0] @ cup_axis) < 1e-6                       # 손가락이 컵 축에 수직
+
+    for rim_direction in (yaw, yaw + 180.0):
+        plan = plan_pick({"state": "lying", "position": [400, 0, 60], "yaw": yaw, "rim_direction": rim_direction}, cfg)
+        carry = Rotation.from_euler("ZYZ", plan[5][1][3:], degrees=True).as_matrix()
+        rim_in_tool = grasp.T @ np.array([np.cos(np.radians(rim_direction)), np.sin(np.radians(rim_direction)), 0.0])
+        assert (carry @ rim_in_tool)[2] == pytest.approx(1, abs=1e-6)  # 세운 뒤 입구가 위

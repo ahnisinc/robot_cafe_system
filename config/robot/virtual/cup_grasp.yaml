@@ -8,21 +8,21 @@ velocity: 30.0
 acceleration: 30.0
 
 states:
-  # 세운·뒤집힌 컵은 옆면 파지: B=90 → 툴이 수평(+x), C=90 → RG2 손가락(플랜지 x 축으로 닫힘)이 수평으로 닫힘.
-  # C=0 이면 손가락이 위아래로 닫혀 선 컵을 못 잡는다.
+  # 자세는 실제 설정(config/robot/real/cup_grasp.yaml)과 같다. RG2 손가락은 플랜지 x 축으로 닫힌다.
+  # 세운·뒤집힌 컵: [90, 90, 90] = 툴 수평(+Y 로 접근), 손가락 수평. A=0 은 실제 로봇에서 x < 420 mm 도달 불가.
   upright:
     grasp_offset: [0.0, 0.0, -20.0]
     place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)
-    approach_orientation: [0.0, 90.0, 90.0]
-    carry_orientation: [0.0, 90.0, 90.0]
-  inverted:                      # 뒤집힌 컵: 툴을 수평으로 집고 J6(툴 z)를 180도 돌려 세움
+    approach_orientation: [90.0, 90.0, 90.0]
+    carry_orientation: [90.0, 90.0, 90.0]
+  inverted:                      # 뒤집힌 컵: 툴 수평으로 집고 J6(툴 z)를 180도 돌려 세움 (C: 90 → -90)
     grasp_offset: [0.0, 0.0, -20.0]
     place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)
-    approach_orientation: [0.0, 90.0, 90.0]
-    carry_orientation: [0.0, 90.0, -90.0]
-  lying:                         # 누운 컵: 컵 축(yaw)에 맞춰 위에서 집고, 입구 쪽에 따라 손목을 세움
+    approach_orientation: [90.0, 90.0, 90.0]
+    carry_orientation: [90.0, 90.0, -90.0]
+  lying:                         # 누운 컵: 위에서 컵 축에 수직으로 집고(A=-90+yaw), 입구 쪽에 따라 툴 y 를 위/아래로 세움
     grasp_offset: [0.0, 0.0, -10.0]
     place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)
-    approach_orientation: [0.0, 180.0, 0.0]   # 첫 값(A, base z축 회전)에 탐지 yaw 를 더함
-    carry_orientation_rim_forward: [0.0, 90.0, 0.0]
-    carry_orientation_rim_backward: [180.0, 90.0, 0.0]
+    approach_orientation: [-90.0, 180.0, 0.0]   # 첫 값(A)에 탐지 yaw 를 더함
+    carry_orientation_rim_forward: [90.0, 90.0, 90.0]
+    carry_orientation_rim_backward: [90.0, 90.0, -90.0]

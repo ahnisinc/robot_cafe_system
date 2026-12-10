@@ -149,13 +149,28 @@ def test_build_response_small_far_cup_has_too_few_points():
     assert not r["found"] and "점구름" in r["message"]
 
 
-def test_model_pose_wins_over_cloud_rule():
-    """모델(겉모습)이 upright 라고 하면 점구름이 평평해 보여도 upright."""
+def test_cloud_decides_upright_vs_inverted_over_model():
+    """실물에서 모델이 위에서 본 바로 선 컵을 inverted 로 틀림 → 바로 섬/뒤집힘은 점구름(가운데 패임)이 정한다."""
     d = table()
-    cv2.circle(d, (320, 240), 40, 880, -1)
-    r, _ = build_response(cand("red", circle_mask((320, 240), 40), pose="upright"), d, K, LOOK_DOWN)
+    cv2.circle(d, (320, 240), 40, 900, -1)
+    cv2.circle(d, (320, 240), 30, 990, -1)  # 입구 안쪽이 패임 = 바로 섬
+    r, _ = build_response(cand("blue", circle_mask((320, 240), 40), pose="inverted"), d, K, LOOK_DOWN)
     assert r["found"] and r["state"] == "upright"
-    assert "cloud inverted" in r["message"]
+    assert "model inverted" in r["message"]
+
+    d = table()
+    cv2.circle(d, (320, 240), 40, 880, -1)  # 윗면 평평 = 뒤집힘
+    r, _ = build_response(cand("red", circle_mask((320, 240), 40), pose="upright"), d, K, LOOK_DOWN)
+    assert r["state"] == "inverted"
+
+
+def test_model_standing_is_not_turned_into_lying_by_cloud():
+    """누움 여부는 모델이 정한다: 모델이 선 컵이라 하면 점구름이 사다리꼴로 봐도 눕히지 않는다."""
+    d = table()
+    poly = rotated_trapezoid((320, 240), -30)
+    cv2.fillPoly(d, [poly], 940)
+    r, _ = build_response(cand("green", poly_mask(poly), pose="inverted"), d, K, LOOK_DOWN)
+    assert r["state"] in ("upright", "inverted")
 
 
 def test_model_lying_takes_rim_direction_from_shape():

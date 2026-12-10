@@ -125,11 +125,20 @@ def classify_state(cup, top_z, inner, table_z=0.0, taper_mm=LYING_TAPER_MM, holl
     if taper >= taper_mm and features["height"] < MAX_LYING_HEIGHT_MM:
         return "lying", axis, features
 
+    return standing_state(top_z, inner, features, hollow_mm), None, features
+
+
+def standing_state(top_z, inner, features, hollow_mm=HOLLOW_MM):
+    """선 컵의 바로 섬/뒤집힘: 가운데가 패였거나(입구 안쪽) 깊이가 안 잡히면 upright, 평평하면 inverted.
+
+    features 에 판정 값(valid, hollow)을 채운다.
+    """
+
     valid, inner_z = inner
     features["valid"] = valid
     features["hollow"] = None if inner_z is None else top_z - inner_z
 
     if valid < MIN_INNER_VALID or features["hollow"] > hollow_mm:
-        return "upright", None, features
+        return "upright"
 
-    return "inverted", None, features
+    return "inverted"

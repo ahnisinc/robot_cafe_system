@@ -141,7 +141,7 @@ def generate_launch_description():
             "enable_color": True, "enable_depth": True,
             "depth_module.depth_profile": "848x480x30", "rgb_camera.color_profile": "640x480x30",
             "align_depth.enable": True, "enable_rgbd": True, "enable_sync": True,
-            "pointcloud.enable": True, "pointcloud.stream_filter": 2,
+            "pointcloud.enable": False,  # 비전은 깊이 영상으로 직접 점구름을 만든다 (켜면 CPU 부하로 컬러가 끊김)
             "enable_accel": False, "enable_gyro": False, "initial_reset": True,
         }],
         condition=IfCondition(LaunchConfiguration("camera")), output="screen",

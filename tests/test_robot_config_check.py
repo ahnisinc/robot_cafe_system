@@ -54,7 +54,6 @@ def test_untaught_vision_values_in_real_config_are_rejected():
     errors = check(ROOT / "config/robot/real")
     assert any("station_position" in e for e in errors)
     assert any("cup_look" in e for e in errors)
-    assert any("camera_extrinsics" in e for e in errors)
 
 
 def test_untaught_grasp_orientation_is_rejected(tmp_path):

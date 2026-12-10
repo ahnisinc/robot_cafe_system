@@ -8,16 +8,18 @@ velocity: 30.0
 acceleration: 30.0
 
 states:
+  # 세운·뒤집힌 컵은 옆면 파지: B=90 → 툴이 수평(+x), C=90 → RG2 손가락(플랜지 x 축으로 닫힘)이 수평으로 닫힘.
+  # C=0 이면 손가락이 위아래로 닫혀 선 컵을 못 잡는다.
   upright:
     grasp_offset: [0.0, 0.0, -20.0]
     place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)
-    approach_orientation: [0.0, 90.0, 0.0]
-    carry_orientation: [0.0, 90.0, 0.0]
-  inverted:                      # 뒤집힌 컵: 툴을 수평으로 집고 J6를 180도 돌려 세움
+    approach_orientation: [0.0, 90.0, 90.0]
+    carry_orientation: [0.0, 90.0, 90.0]
+  inverted:                      # 뒤집힌 컵: 툴을 수평으로 집고 J6(툴 z)를 180도 돌려 세움
     grasp_offset: [0.0, 0.0, -20.0]
     place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)
-    approach_orientation: [0.0, 90.0, 0.0]
-    carry_orientation: [0.0, 90.0, 180.0]
+    approach_orientation: [0.0, 90.0, 90.0]
+    carry_orientation: [0.0, 90.0, -90.0]
   lying:                         # 누운 컵: 컵 축(yaw)에 맞춰 위에서 집고, 입구 쪽에 따라 손목을 세움
     grasp_offset: [0.0, 0.0, -10.0]
     place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)

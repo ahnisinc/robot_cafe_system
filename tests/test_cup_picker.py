@@ -189,3 +189,14 @@ def test_picker_not_found_names_color():
     vision = FakeVision([{"found": False, "message": "x"}])
     with pytest.raises(RuntimeError, match="blue 컵을 찾지 못했습니다"):
         CupPicker(FakeRobot(), FakeIO(), vision, CFG).run(lambda: None, print, "blue")
+
+
+def test_virtual_side_grasp_closes_fingers_horizontally():
+    """RG2 손가락은 플랜지 x 축으로 닫힌다 (URDF). 세워진 컵 옆면 파지: 툴 z 수평 + 손가락(툴 x) 수평."""
+    import yaml
+    cfg = yaml.safe_load(open("config/robot/virtual/cup_grasp.yaml"))
+    for state in ("upright", "inverted"):
+        for key in ("approach_orientation", "carry_orientation"):
+            m = Rotation.from_euler("ZYZ", cfg["states"][state][key], degrees=True).as_matrix()
+            assert abs(m[2, 0]) < 1e-6, f"{state}.{key}: 손가락이 수직으로 닫힘"
+            assert abs(m[2, 2]) < 1e-6, f"{state}.{key}: 툴이 수평이 아님"

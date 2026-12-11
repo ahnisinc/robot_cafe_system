@@ -40,7 +40,7 @@ ros2 launch cafe_bringup bringup.launch.py mode:="$MODE" host:="${ROBOT_HOST:-12
 wait_log "$LOG/bringup.log" "Configured and activated dsr_controller2" 90
 
 echo "[2/7] robot_driver"
-ros2 run robot_driver driver_node > "$LOG/driver.log" 2>&1 &
+ros2 run robot_driver driver_node --ros-args -p tools_file:="$ROOT/config/robot/$MODE/tools.yaml" > "$LOG/driver.log" 2>&1 &
 echo "[3/7] robot_control"
 ros2 run robot_control robot_control_node --ros-args \
     -p poses_file:="$ROOT/config/robot/$MODE/poses.yaml" > "$LOG/control.log" 2>&1 &

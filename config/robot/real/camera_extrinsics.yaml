@@ -1,0 +1,17 @@
+# 이전 실습 핸드-아이 결과(calibration/T_gripper2camera.npy, TCP 기준)를 link_6 기준으로 변환한 값.
+# 변환: X = T(link_6→TCP GripperDA_v1, 컨트롤러에서 읽음 (0.45, 2.63, 227.70) mm) @ npy. samples/spread 는 원본 기록이 없어 0.
+parent: link_6
+child: camera_color_optical_frame
+translation_mm:
+- 34.1103
+- 77.9166
+- -5.9274
+quaternion_xyzw:
+- 0.0007273797526167146
+- 0.01175202687789587
+- 0.9999015692124469
+- 0.007629722763180582
+samples: 0
+spread_mm: 0.0
+spread_deg: 0.0
+date: '2026-12-10'

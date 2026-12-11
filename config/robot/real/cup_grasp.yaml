@@ -1,0 +1,24 @@
+# REAL M0609 cup grasp config (position: mm, orientation: Doosan ZYZ deg, TCP: GripperDA_v1)
+station_position: [450.0, 200.0, 140.0]
+approach_height: 100.0
+min_grip_width_mm: 15.0
+velocity: 20.0
+acceleration: 20.0
+
+states:
+  upright:
+    grasp_offset: [0.0, 0.0, -45.0]
+    place_offset: [0.0, 0.0, 0.0]
+    approach_orientation: [90.0, 90.0, 90.0]
+    carry_orientation: [90.0, 90.0, 90.0]
+  inverted:
+    grasp_offset: [0.0, 0.0, -45.0]
+    place_offset: [0.0, 0.0, 40.0]
+    approach_orientation: [90.0, 90.0, 90.0]
+    carry_orientation: [90.0, 90.0, -90.0]
+  lying:
+    grasp_offset: [0.0, 0.0, -30.0]
+    place_offset: [0.0, 0.0, 0.0]
+    approach_orientation: [-90.0, 180.0, 0.0]
+    carry_orientation_rim_forward: [90.0, 90.0, 90.0]
+    carry_orientation_rim_backward: [90.0, 90.0, -90.0]

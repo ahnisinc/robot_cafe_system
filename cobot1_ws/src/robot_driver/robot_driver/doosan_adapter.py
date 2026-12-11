@@ -122,11 +122,13 @@ class DoosanAdapter:
         self._require_api()
 
         self._raise_if_stopped()
-        self.dsr.amovej(
+        ret = self.dsr.amovej(
             joints,
             vel=velocity,
             acc=acceleration,
         )
+        if ret is not None and ret != 0:
+            raise RuntimeError(f"amovej failed (ret={ret}, joints={joints})")
         self._wait_motion()
 
     def move_line(
@@ -139,11 +141,13 @@ class DoosanAdapter:
         self._require_api()
 
         self._raise_if_stopped()
-        self.dsr.amovel(
+        ret = self.dsr.amovel(
             pose,
             vel=[velocity, velocity],
             acc=[acceleration, acceleration],
         )
+        if ret is not None and ret != 0:
+            raise RuntimeError(f"amovel failed (ret={ret}, pose={pose})")
         self._wait_motion()
 
     def _raise_if_stopped(self):
@@ -200,16 +204,52 @@ class DoosanAdapter:
     # TCP / Tool
     # ------------------------------------------------
 
-    def set_tcp(
-        self,
-        tcp_name,
-    ):
+    # TCP·로봇 모드는 컨트롤러 서비스를 직접 부른다. DSR_ROBOT2 함수는 서비스 발견을 기다리지 않아
+    # 노드를 만든 직후(드라이버 시작 시)에 부르면 요청이 사라질 수 있다.
+    def _call(self, srv_type, name, request, timeout=5.0):
 
         self._require_api()
 
-        return self.dsr.set_current_tcp(
-            tcp_name
-        )
+        import rclpy
+
+        client = self.dsr_node.create_client(srv_type, f"dsr_controller2/{name}")
+        try:
+            if not client.wait_for_service(timeout_sec=timeout):
+                raise RuntimeError(f"{client.srv_name} not available")
+            future = client.call_async(request)
+            rclpy.spin_until_future_complete(self.dsr_node, future, timeout_sec=timeout)
+            if not future.done():
+                raise RuntimeError(f"{client.srv_name} timed out")
+            return future.result()
+        finally:
+            self.dsr_node.destroy_client(client)
+
+    def get_tcp(self):
+
+        from dsr_msgs2.srv import GetCurrentTcp
+
+        return self._call(GetCurrentTcp, "tcp/get_current_tcp", GetCurrentTcp.Request()).info
+
+    def set_tcp(self, tcp_name):
+
+        from dsr_msgs2.srv import SetCurrentTcp
+
+        return self._call(SetCurrentTcp, "tcp/set_current_tcp", SetCurrentTcp.Request(name=tcp_name)).success
+
+    def add_tcp(self, tcp_name, offset):
+
+        from dsr_msgs2.srv import ConfigCreateTcp
+
+        request = ConfigCreateTcp.Request(name=tcp_name, pos=[float(v) for v in offset])
+        return self._call(ConfigCreateTcp, "tcp/config_create_tcp", request).success
+
+    def set_robot_mode(self, manual):
+        """TCP 등록·변경은 수동 모드에서만 된다 (컨트롤러 제약). 0 = 수동, 1 = 자동."""
+
+        from dsr_msgs2.srv import SetRobotMode
+
+        request = SetRobotMode.Request(robot_mode=0 if manual else 1)
+        return self._call(SetRobotMode, "system/set_robot_mode", request).success
 
     def set_tool(
         self,
@@ -218,9 +258,7 @@ class DoosanAdapter:
 
         self._require_api()
 
-        return self.dsr.set_current_tool(
-            tool_name
-        )
+        return self.dsr.set_tool(tool_name)
 
     # ------------------------------------------------
     # I/O

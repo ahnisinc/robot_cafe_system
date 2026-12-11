@@ -1,0 +1,16 @@
+# YOLO segment 데이터셋 (팀 학습 모델 v2 와 같은 클래스): 라벨 = 컵 외곽선(다각형) + 색×자세.
+# upright = 입구가 위, fallen = 옆으로 누움, inverted = 입구가 작업대를 향함. 학습 영상 640×480.
+path: ~/cafe_vision_dataset
+train: images/train
+val: images/val
+
+names:
+  0: red_upright
+  1: red_fallen
+  2: red_inverted
+  3: green_upright
+  4: green_fallen
+  5: green_inverted
+  6: blue_upright
+  7: blue_fallen
+  8: blue_inverted

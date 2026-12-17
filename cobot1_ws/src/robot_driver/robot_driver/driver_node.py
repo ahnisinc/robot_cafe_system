@@ -1,4 +1,5 @@
 import rclpy
+import yaml
 from rclpy.node import Node
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 import threading
@@ -38,6 +39,13 @@ class DriverNode(Node):
         )
 
         self.get_logger().info("Robot Driver initialized")
+
+        self.declare_parameter("tools_file", "")
+        tools_file = self.get_parameter("tools_file").get_parameter_value().string_value
+        if tools_file:
+            with open(tools_file, "r", encoding="utf-8") as file:
+                tcp = yaml.safe_load(file)["tcp"]
+            self.get_logger().info(f"TCP: {self.driver.apply_tcp(tcp)} ({tools_file})")
 
         self._move_joint_server = ActionServer(
             self,

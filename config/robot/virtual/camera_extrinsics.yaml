@@ -1,0 +1,15 @@
+parent: link_6
+child: camera_color_optical_frame
+translation_mm:
+- 22.5
+- 62.5
+- 23.6
+quaternion_xyzw:
+- 0.0
+- 0.0
+- 1.0
+- 0.0
+samples: 0
+spread_mm: 0.0
+spread_deg: 0.0
+date: '2026-12-09'

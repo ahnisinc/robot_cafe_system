@@ -99,3 +99,19 @@ def test_latched_stop_prevents_new_motion():
     with pytest.raises(RuntimeError, match="stopped"):
         a.move_line([0] * 6, 30.0, 30.0)
     assert a.dsr.calls == []
+
+
+def test_move_line_raises_when_controller_rejects_pose():
+    a = make_adapter([0])
+    a.dsr.amovel = lambda pos, vel=None, acc=None: -1
+    with pytest.raises(RuntimeError, match="amovel failed"):
+        a.move_line([367.0, 43.0, 158.0, 0.0, 90.0, 0.0], 20.0, 20.0)
+    assert a.dsr.check_count == 0
+
+
+def test_move_joint_raises_when_controller_rejects_pose():
+    a = make_adapter([0])
+    a.dsr.amovej = lambda pos, vel=None, acc=None: -1
+    with pytest.raises(RuntimeError, match="amovej failed"):
+        a.move_joint([0] * 6, 20.0, 20.0)
+    assert a.dsr.check_count == 0

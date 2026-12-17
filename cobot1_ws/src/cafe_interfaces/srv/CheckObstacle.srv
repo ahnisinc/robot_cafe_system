@@ -1,0 +1,6 @@
+float64[3] position
+float64 radius_mm
+---
+bool occupied
+int32 hit_voxels
+string message

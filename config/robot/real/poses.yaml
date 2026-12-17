@@ -1,52 +1,27 @@
-# ======================================================
-# REAL M0609
-# ======================================================
-#
-# DO NOT USE THESE VALUES FOR ROBOT MOTION.
-#
-# Replace every value after actual Teaching.
-#
-# Required:
-# 1. Teach Home
-# 2. Teach Cup Pick
-# 3. Teach Coffee Machine
-# 4. Teach Milk Station
-# 5. Teach Serving
-# 6. Verify TCP
-# 7. Verify Tool
-# 8. Verify safety
-#
-# ======================================================
+# REAL M0609 (workspace: base 기준 mm, poses: deg / mm)
+workspace:
+  x: [200, 700]
+  y: [-400, 400]
+  z: [50, 600]
 
 poses:
-
   home:
     joint: [0.0, 0.0, 90.0, 0.0, 90.0, 0.0]
 
-  # ======================================================
-  # Additional poses for singularity avoidance
-  # pick_ready:
-  #  joint: [129.70, 15.79, -42.74, -0.79, -104.12, 119.54]
-  #  cartesian: [197.78, -255.11, 625.72, 128.75, -131.07, 118.94]
-
-  # pick_back:
-  #  joint: [94.17, -60.84, -53.79, 74.84, -119.91, -26.75]
-  #  cartesian: [332.77, -472.10, 182.32, 37.53, 89.69, -88.22]
-
-  # ======================================================
-
   cup_pick:
-    joint: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    cartesian: [450.0, 200.0, 140.0, 90.0, 90.0, 90.0]
 
   coffee_machine:
-    joint: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    cartesian: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    joint: [-30.0, 10.0, 80.0, 0.0, 90.0, 0.0]
 
   milk_station:
-    cartesian: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    joint: [-60.0, 10.0, 80.0, 0.0, 90.0, 0.0]
 
   serving:
-    cartesian: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    joint: [60.0, 0.0, 90.0, 0.0, 90.0, 0.0]
 
   trash:
-    joint: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    joint: [90.0, 20.0, 70.0, 0.0, 90.0, 0.0]
+
+  cup_look:
+    joint: [0.0, 0.0, 90.0, 0.0, 90.0, 0.0]

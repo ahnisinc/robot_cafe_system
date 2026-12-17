@@ -15,6 +15,8 @@ def test_required_packages():
         "coffee_process",
         "io_controller",
         "robot_control_panel",
+        "cafe_vision",
+        "cafe_bringup",
     ]
 
     for package in packages:

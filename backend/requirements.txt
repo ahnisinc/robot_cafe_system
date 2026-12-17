@@ -3,3 +3,5 @@ Flask-SocketIO>=5.3
 websocket-client>=1.8
 PyYAML>=6.0
 pytest>=8.0
+openai>=1.0
+python-dotenv>=1.0

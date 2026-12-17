@@ -12,7 +12,8 @@ from cafe_interfaces.srv import ExecuteRecipe
 
 from .process_runner import ProcessRunner
 from .recipe_manager import RecipeManager
-from .ros_clients import IOClient, RobotClient
+from .cup_picker import CupPicker
+from .ros_clients import IOClient, ObstacleClient, RobotClient, VisionClient
 
 
 class CoffeeProcessNode(Node):
@@ -34,11 +35,28 @@ class CoffeeProcessNode(Node):
         group = ReentrantCallbackGroup()
         client_group = MutuallyExclusiveCallbackGroup()
 
+        grasp = self._load_grasp_config()
+        robot = RobotClient(self, client_group)
+        self.declare_parameter("gripper_state_topic", "/gripper_joint_states")
+        io = IOClient(
+            self, client_group, channels,
+            grasp["min_grip_width_mm"] if grasp else None,
+            self.get_parameter("gripper_state_topic").value,
+        )
+        picker = (
+            CupPicker(
+                robot, io, VisionClient(self, client_group), grasp,
+                obstacle=ObstacleClient(self, client_group),
+            )
+            if grasp else None
+        )
+
         self.runner = ProcessRunner(
             RecipeManager(recipe_dir),
-            RobotClient(self, client_group),
-            IOClient(self, client_group, channels),
+            robot,
+            io,
             on_status=self.publish_status,
+            picker=picker,
         )
 
         self.create_service(
@@ -62,6 +80,24 @@ class CoffeeProcessNode(Node):
             "  /coffee_process/execute_recipe, pause, resume, force_stop, start"
         )
         self.publish_status(self.runner.snapshot())
+
+    def _load_grasp_config(self):
+        """grasp_file(cup_grasp.yaml)을 읽는다. 없으면 vision_pick 단계와 빈 그리퍼 감지를 쓸 수 없다."""
+
+        self.declare_parameter("grasp_file", "")
+        grasp_file = self.get_parameter("grasp_file").get_parameter_value().string_value
+
+        if not grasp_file:
+            self.get_logger().warn("grasp_file 없음: vision_pick 단계와 빈 그리퍼 감지를 쓸 수 없습니다")
+            return None
+
+        with open(grasp_file, "r", encoding="utf-8") as file:
+            cfg = yaml.safe_load(file)
+
+        self.get_logger().info(
+            f"Cup grasp config: {grasp_file} (min_grip_width_mm={cfg['min_grip_width_mm']})"
+        )
+        return cfg
 
     def _required_parameter(self, name, example):
 

@@ -1,5 +1,6 @@
 tcp:
-  name: VIRTUAL_TCP
+  name: GripperDA_v1
+  offset: [0.45, 2.63, 227.7, 0.0, 0.0, 0.0]
 
 tool:
   name: VIRTUAL_TOOL

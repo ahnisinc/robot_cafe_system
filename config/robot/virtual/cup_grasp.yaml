@@ -1,0 +1,28 @@
+# 컵 비전 집기 설정 (가상 M0609 샘플 값, 실제 로봇 값 아님).
+# 위치 mm, 자세 posx [rx, ry, rz] (Doosan ZYZ, deg). 순서: coffee_process/cup_picker.py plan_pick
+# 모든 위치는 활성 TCP = 그리퍼 손가락 끝 중심 기준 (cafe_vision/README.md 4절).
+station_position: [450.0, 200.0, 100.0]   # 바로 세워 내려놓는 자리. poses.yaml 의 cup_pick 과 같은 자리로 티칭
+approach_height: 100.0                    # 집기/놓기 전에 위에서 대기하는 높이
+min_grip_width_mm: 5.0
+velocity: 30.0
+acceleration: 30.0
+
+states:
+  # 자세는 실제 설정(config/robot/real/cup_grasp.yaml)과 같다. RG2 손가락은 플랜지 x 축으로 닫힌다.
+  # 세운·뒤집힌 컵: [90, 90, 90] = 툴 수평(+Y 로 접근), 손가락 수평. A=0 은 실제 로봇에서 x < 420 mm 도달 불가.
+  upright:
+    grasp_offset: [0.0, 0.0, -20.0]
+    place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)
+    approach_orientation: [90.0, 90.0, 90.0]
+    carry_orientation: [90.0, 90.0, 90.0]
+  inverted:                      # 뒤집힌 컵: 툴 수평으로 집고 J6(툴 z)를 180도 돌려 세움 (C: 90 → -90)
+    grasp_offset: [0.0, 0.0, -20.0]
+    place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)
+    approach_orientation: [90.0, 90.0, 90.0]
+    carry_orientation: [90.0, 90.0, -90.0]
+  lying:                         # 누운 컵: 위에서 컵 축에 수직으로 집고(A=-90+yaw), 입구 쪽에 따라 툴 y 를 위/아래로 세움
+    grasp_offset: [0.0, 0.0, -10.0]
+    place_offset: [0.0, 0.0, 0.0]     # 세운 뒤 TCP~컵 바닥 거리 차이 보정 (station 에 더함)
+    approach_orientation: [-90.0, 180.0, 0.0]   # 첫 값(A)에 탐지 yaw 를 더함
+    carry_orientation_rim_forward: [90.0, 90.0, 90.0]
+    carry_orientation_rim_backward: [90.0, 90.0, -90.0]

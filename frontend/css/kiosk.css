@@ -290,3 +290,33 @@ section {
 
     cursor: not-allowed;
 }
+
+
+.menu-item.voice {
+
+    grid-column:
+        1 / -1;
+}
+
+
+.menu-item.voice:disabled {
+
+    opacity:
+        0.6;
+
+    cursor:
+        wait;
+}
+
+
+#voice-text {
+
+    grid-column:
+        1 / -1;
+
+    min-height:
+        1.5em;
+
+    text-align:
+        center;
+}
